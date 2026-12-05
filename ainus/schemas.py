@@ -8,6 +8,8 @@ class SensorObservation(BaseModel):
     pressure: float = Field(ge=0, le=1000)
     current: float = Field(ge=0, le=10000)
     operating_hours: float = Field(ge=0, le=1_000_000)
+    user_id: str | None = Field(default=None, max_length=100)
+    user_role: str = Field(default="operator", pattern="^(operator|technician|maintenance_manager|plant_manager)$")
     timestamp: str | None = None
 
 class FeedbackRecord(BaseModel):
