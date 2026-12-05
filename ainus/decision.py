@@ -1,4 +1,4 @@
-def build_recommendation(risk, contributors, context):
+def build_recommendation(risk, contributors, context, user_role="operator"):
     actions=[]
     if risk>=.75:
         actions.append("Request prompt inspection by an authorized maintenance professional.")
@@ -12,6 +12,13 @@ def build_recommendation(risk, contributors, context):
         actions.append("Check temperature trend and cooling conditions against the asset manual.")
     window=context.get("organization",{}).get("maintenance_window")
     if window: actions.append(f"Consider the configured maintenance window: {window}.")
+    role_guidance={
+        "operator":"Operator view: record abnormal observations and notify the authorized maintenance team; do not attempt repairs.",
+        "technician":"Technician view: compare readings with the asset manual and approved inspection checklist.",
+        "maintenance_manager":"Maintenance manager view: review work-order priority, parts availability and planned downtime before scheduling.",
+        "plant_manager":"Plant manager view: review production criticality, operational impact and escalation status with the maintenance lead."
+    }
+    actions.append(role_guidance.get(user_role,role_guidance["operator"]))
     actions.append("A qualified person must verify findings and authorize any intervention.")
     return list(dict.fromkeys(actions))
 
