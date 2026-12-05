@@ -1,0 +1,8 @@
+services:
+  ainus:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      AINUS_ENV: demo
+    restart: unless-stopped

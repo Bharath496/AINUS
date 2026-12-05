@@ -1,0 +1,25 @@
+from fastapi.testclient import TestClient
+from ainus.api import app
+
+def test_health_and_assets():
+    with TestClient(app) as client:
+        health=client.get("/api/health")
+        assert health.status_code==200
+        assert health.json()["service"]=="AINUS"
+        assert client.get("/api/assets").json()["assets"]
+
+def test_prediction_endpoint():
+    payload={"organization_id":"demo-factory","asset_id":"api-test","temperature":72,
+        "vibration":.4,"pressure":5.1,"current":11.2,"operating_hours":1500}
+    with TestClient(app) as client:
+        response=client.post("/api/predict",json=payload)
+        assert response.status_code==200
+        assert response.json()["requires_human_review"] is True
+
+def test_feedback_not_automatically_a_label():
+    payload={"organization_id":"demo-factory","asset_id":"press-01","observation_id":"test-event",
+        "outcome":"confirmed_issue","notes":"Reviewed by technician"}
+    with TestClient(app) as client:
+        response=client.post("/api/feedback",json=payload)
+        assert response.status_code==200
+        assert response.json()["accepted"] is True
