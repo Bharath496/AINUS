@@ -46,7 +46,7 @@ Example `POST /api/predict`:
 ## Personalization model
 1. Organization context: operating priorities and configured maintenance windows.
 2. Asset context: an individual asset's rolling sensor baseline.
-3. Employee context: future role-based permissions; the MVP does not infer employee competence or sensitive traits.
+3. Employee context: role-aware recommendations for operator, technician, maintenance manager and plant manager; this is presentation guidance, not an assessment of competence.
 4. Decision context: human-reviewed outcomes are recorded separately and are not silently converted into training labels.
 
 Current profiles and feedback are held in process memory. This is a single-process demo, not a secure multi-tenant deployment. Do not submit confidential or real plant data.
