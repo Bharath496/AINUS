@@ -18,16 +18,18 @@ class AINUSService:
         contributors=[name for name,value in sorted(deviations.items(),key=lambda item:item[1],reverse=True)[:2] if value>=1.5]
         if not contributors and anomaly>=.5: contributors=["temperature","vibration"]
         self.profiles.update(observation.organization_id,observation.asset_id,values)
+        role=observation.user_role
         return {
             "observation_id":str(uuid4()),"anomaly_score":anomaly,"risk_level":risk_level(risk),
             "fault_probability":fault,
             "confidence_note":"Synthetic demo scores are not calibrated failure probabilities."+
                 (" Asset baseline is warming up." if context["baseline_observations"]<20 else ""),
             "possible_contributors":contributors,
-            "recommended_actions":build_recommendation(risk,contributors,context),
+            "recommended_actions":build_recommendation(risk,contributors,context,role),
             "personalization":{"organization_id":observation.organization_id,"asset_id":observation.asset_id,
                 "asset_baseline_observations_before_update":context["baseline_observations"],
                 "baseline_status":context["personalization_status"],
-                "organization_context":context["organization"],"asset_deviation_zscores":deviations},
+                "organization_context":context["organization"],"asset_deviation_zscores":deviations,
+                "user_context":{"user_id":observation.user_id,"role":role,"scope":"role-based presentation only"}},
             "requires_human_review":True,"risk_score":risk
         }
