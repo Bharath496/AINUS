@@ -13,7 +13,7 @@ AINUS is a research-oriented platform for asset-aware operational risk intellige
 - Local SQLite storage with WAL, full synchronous commits, migrations, indexes, atomic writes and Docker named-volume persistence.
 - Optional Neon-compatible PostgreSQL cloud replica with retryable outbox sync.
 - Verified local SQLite and cloud PostgreSQL backup utilities.
-- Unit-aware inference from stored canonical events.
+- Unit-aware inference from stored canonical events, durable model-versioned inference history, idempotent re-requests and bounded replay for previously unprocessed events.\n- Source freshness summaries to identify data sources that have stopped reporting or are delivering poor-quality events.
 - Optional TLS MQTT subscriber with topic/payload identity checks, QoS 1 manual acknowledgement and durable rejection audit.
 - Reproducible asset-held-out benchmark, optional PyTorch LSTM autoencoder experiment, tests, Docker and CI.
 
@@ -115,7 +115,7 @@ The adapter requires all five model channels to be present and good quality. It 
 - `GET /api/events` — synthetic Server-Sent Events stream
 - `POST /api/events/ingest` — canonical event persistence
 - `POST /api/ingest/csv` — CSV batch ingestion
-- `GET /api/storage/stats` — local/cloud sync and MQTT rejection counts
+- `GET /api/storage/stats` — local/cloud sync and MQTT rejection counts\n- `GET /api/sources/health?organization_id=demo-factory` — source freshness and quality summary\n- `GET /api/inference/history?organization_id=demo-factory` — persisted inference history\n- `POST /api/inference/replay?organization_id=demo-factory&limit=100` — process a bounded batch of stored events without a result
 - `POST /api/events/{event_id}/predict` — infer from a stored canonical event
 - `POST /api/feedback`
 - `GET /api/feedback/summary`
@@ -124,7 +124,7 @@ The adapter requires all five model channels to be present and good quality. It 
 
 Ingestion endpoints are deliberately enabled only when `AINUS_ENV=demo`. The application defaults to `AINUS_ENV=production` (fail closed); Docker Compose explicitly selects demo mode for local use. Authentication, authorization, server-side tenant resolution, production-grade encryption/key management, retention/deletion policies and production deployment controls are not implemented. **Do not expose demo ingestion endpoints publicly or submit confidential real-plant data.**
 
-Current rolling asset profiles and feedback remain in process memory. The cloud replica currently contains canonical sensor events only; import-batch audit metadata, feedback, user profiles and model artifacts are not replicated. Cloud sync is a manually scheduled command, not a continuous daemon. See [SECURITY.md](docs/SECURITY.md).
+Current rolling asset profiles and feedback remain in process memory. The cloud replica currently contains canonical sensor events only; inference history, import-batch audit metadata, feedback, user profiles and model artifacts are not replicated. Cloud sync is a manually scheduled command, not a continuous daemon. See [SECURITY.md](docs/SECURITY.md).
 
 ## Research and documentation
 
