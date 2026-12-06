@@ -6,7 +6,7 @@ from ainus.config import Settings
 from ainus.storage import EventStore
 
 from ainus.event_inference import event_to_observation
-from ainus.event_schema import CanonicalSensorEvent
+from ainus.event_schema import CanonicalSensorEvent, SensorMeasurement
 
 
 def make_event():
@@ -44,9 +44,9 @@ def test_inference_rejects_missing_channels_and_unknown_units():
         event_to_observation(event)
 
     event = make_event()
-    event.measurements["temperature_c"] = {
-        "value": 300, "unit": "unknown-unit", "quality": "good"
-    }
+    event.measurements["temperature_c"] = SensorMeasurement(
+        value=300, unit="unknown-unit", quality="good"
+    )
     with pytest.raises(ValueError, match="Unsupported unit"):
         event_to_observation(event)
 
