@@ -1,5 +1,6 @@
-"""Reproducible asset-held-out benchmark for labelled canonical feature CSVs."""
+"""Reproducible asset-held-out benchmark for labelled feature CSVs."""
 import argparse
+import csv
 import hashlib
 import json
 import subprocess
@@ -8,7 +9,6 @@ from pathlib import Path
 
 import joblib
 import numpy as np
-import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score, average_precision_score, confusion_matrix, f1_score,
@@ -23,41 +23,59 @@ REQUIRED = {"asset_id", "observed_at", "fault_label", *FEATURES}
 def run_benchmark(csv_path: str | Path, output_dir: str | Path, seed: int = 42) -> dict:
     source = Path(csv_path)
     raw = source.read_bytes()
-    frame = pd.read_csv(source)
-    missing = sorted(REQUIRED - set(frame.columns))
-    if missing:
-        raise ValueError(f"Missing benchmark columns: {', '.join(missing)}")
-    frame = frame.dropna(subset=["asset_id", "observed_at", "fault_label", *FEATURES])
-    frame["fault_label"] = frame["fault_label"].astype(int)
-    if not set(frame["fault_label"].unique()).issubset({0, 1}):
+    with source.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        missing = sorted(REQUIRED - set(reader.fieldnames or []))
+        if missing:
+            raise ValueError(f"Missing benchmark columns: {', '.join(missing)}")
+        rows = list(reader)
+
+    rows = [
+        row for row in rows
+        if row.get("asset_id") and row.get("observed_at")
+        and all(row.get(feature) not in (None, "") for feature in FEATURES)
+        and row.get("fault_label") not in (None, "")
+    ]
+    if not rows:
+        raise ValueError("No complete benchmark rows remain after required-field filtering")
+    try:
+        x = np.asarray([[float(row[name]) for name in FEATURES] for row in rows], dtype=float)
+        y = np.asarray([int(row["fault_label"]) for row in rows], dtype=int)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"Invalid numeric feature or fault_label value: {error}") from error
+    if not np.isfinite(x).all():
+        raise ValueError("Feature values must be finite numbers")
+    if not set(np.unique(y)).issubset({0, 1}):
         raise ValueError("fault_label must contain only 0 or 1")
-    if frame["asset_id"].nunique() < 2:
+    groups = np.asarray([row["asset_id"] for row in rows])
+    if len(np.unique(groups)) < 2:
         raise ValueError("At least two distinct assets are required for asset-held-out evaluation")
-    frame = frame.sort_values(["asset_id", "observed_at"], kind="stable")
+
+    order = sorted(range(len(rows)), key=lambda i: (groups[i], rows[i]["observed_at"], i))
+    x, y, groups = x[order], y[order], groups[order]
     splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=seed)
-    train_idx, test_idx = next(splitter.split(frame, frame["fault_label"], groups=frame["asset_id"]))
-    train, test = frame.iloc[train_idx], frame.iloc[test_idx]
-    if train["fault_label"].nunique() < 2 or test["fault_label"].nunique() < 2:
+    train_idx, test_idx = next(splitter.split(x, y, groups=groups))
+    if len(np.unique(y[train_idx])) < 2 or len(np.unique(y[test_idx])) < 2:
         raise ValueError(
             "Asset-held-out split does not contain both classes in train and test. "
-            "Add more assets with both healthy and fault examples."
+            "Add more assets with healthy and fault examples."
         )
 
     model = RandomForestClassifier(
         n_estimators=300, max_depth=10, min_samples_leaf=2,
         class_weight="balanced", random_state=seed, n_jobs=-1,
     )
-    model.fit(train[FEATURES].to_numpy(dtype=float), train["fault_label"].to_numpy())
-    probabilities = model.predict_proba(test[FEATURES].to_numpy(dtype=float))[:, 1]
+    model.fit(x[train_idx], y[train_idx])
+    probabilities = model.predict_proba(x[test_idx])[:, 1]
     predictions = (probabilities >= 0.5).astype(int)
-    tn, fp, fn, tp = confusion_matrix(test["fault_label"], predictions, labels=[0, 1]).ravel()
+    tn, fp, fn, tp = confusion_matrix(y[test_idx], predictions, labels=[0, 1]).ravel()
     metrics = {
-        "accuracy": float(accuracy_score(test["fault_label"], predictions)),
-        "precision": float(precision_score(test["fault_label"], predictions, zero_division=0)),
-        "recall": float(recall_score(test["fault_label"], predictions, zero_division=0)),
-        "f1": float(f1_score(test["fault_label"], predictions, zero_division=0)),
-        "pr_auc": float(average_precision_score(test["fault_label"], probabilities)),
-        "roc_auc": float(roc_auc_score(test["fault_label"], probabilities)),
+        "accuracy": float(accuracy_score(y[test_idx], predictions)),
+        "precision": float(precision_score(y[test_idx], predictions, zero_division=0)),
+        "recall": float(recall_score(y[test_idx], predictions, zero_division=0)),
+        "f1": float(f1_score(y[test_idx], predictions, zero_division=0)),
+        "pr_auc": float(average_precision_score(y[test_idx], probabilities)),
+        "roc_auc": float(roc_auc_score(y[test_idx], probabilities)),
         "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
     }
     output = Path(output_dir)
@@ -76,11 +94,11 @@ def run_benchmark(csv_path: str | Path, output_dir: str | Path, seed: int = 42) 
         "dataset": {
             "file_name": source.name,
             "sha256": hashlib.sha256(raw).hexdigest(),
-            "rows_after_required_field_filter": int(len(frame)),
-            "train_rows": int(len(train)),
-            "test_rows": int(len(test)),
-            "train_assets": sorted(train["asset_id"].astype(str).unique().tolist()),
-            "test_assets": sorted(test["asset_id"].astype(str).unique().tolist()),
+            "rows_after_required_field_filter": int(len(rows)),
+            "train_rows": int(len(train_idx)),
+            "test_rows": int(len(test_idx)),
+            "train_assets": sorted(np.unique(groups[train_idx]).tolist()),
+            "test_assets": sorted(np.unique(groups[test_idx]).tolist()),
         },
         "features": FEATURES,
         "label": "fault_label",
