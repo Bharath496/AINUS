@@ -57,6 +57,7 @@ def health():
         "mode": "synthetic_demo",
         "safety": "human_review_required",
         "stored_sensor_events": event_store.count_events(),
+        "ingestion_enabled": settings.environment == "demo",
     }
 
 
