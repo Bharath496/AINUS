@@ -136,6 +136,7 @@ async function importCsv() {
       `Import complete: ${result.accepted_rows} stored, ${result.duplicate_rows} duplicates, ${result.rejected_rows} rejected (of ${result.total_rows}).`;
     const health = await fetch("/api/health").then((item) => item.json());
     $("stored-count").textContent = health.stored_sensor_events;
+    renderStorageStatus(health);
     $("import-status").textContent += ` Total stored events: ${health.stored_sensor_events}.`;
   } catch (error) {
     $("import-status").textContent = `Import error: ${error.message}`;
