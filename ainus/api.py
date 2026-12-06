@@ -19,6 +19,7 @@ from .decision import build_recommendation
 from .storage import EventStore
 from .service import AINUSService
 from .simulator import ASSETS, make_observation
+from .intelligence_api import router as intelligence_router
 
 service = AINUSService()
 event_store = EventStore(settings.database_path)
@@ -45,6 +46,7 @@ app = FastAPI(
 )
 WEB_DIR = Path(__file__).parent / "web"
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+app.include_router(intelligence_router)
 
 
 @app.get("/", response_class=HTMLResponse)
