@@ -122,13 +122,13 @@ The adapter requires all five model channels to be present and good quality. It 
 - `POST /api/inference/replay?organization_id=demo-factory&limit=100` — process a bounded batch of stored events without a result
 - `POST /api/events/{event_id}/predict` — infer from a stored canonical event
 - `POST /api/feedback`
-- `GET /api/feedback/summary`
+- `GET /api/feedback/summary` — persisted human feedback, not training labels
 
 ## Security and production boundary
 
 Ingestion endpoints are deliberately enabled only when `AINUS_ENV=demo`. The application defaults to `AINUS_ENV=production` (fail closed); Docker Compose explicitly selects demo mode for local use. Authentication, authorization, server-side tenant resolution, production-grade encryption/key management, retention/deletion policies and production deployment controls are not implemented. **Do not expose demo ingestion endpoints publicly or submit confidential real-plant data.**
 
-Current rolling asset profiles and feedback remain in process memory. The cloud replica stores canonical sensor events and model-versioned inference history; import-batch audit metadata, feedback, user profiles and model artifacts are not replicated. Cloud sync is a manually scheduled command, not a continuous daemon. See [SECURITY.md](docs/SECURITY.md).
+Current rolling asset profiles remain in process memory. Human feedback is persisted in local SQLite but is not replicated to the cloud yet. The cloud replica stores canonical sensor events and model-versioned inference history; import-batch audit metadata, feedback, user profiles and model artifacts are not replicated. Cloud sync is a manually scheduled command, not a continuous daemon. See [SECURITY.md](docs/SECURITY.md).
 
 ## Research and documentation
 
