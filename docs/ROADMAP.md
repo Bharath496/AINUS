@@ -22,7 +22,7 @@
 - [ ] Repeated group cross-validation, temporal holdout and model/data registry
 
 ## Stage 2 — Real-time integrations
-- [ ] MQTT adapter with authentication and topic allowlists
+- [x] MQTT TLS subscriber with per-client credentials, fixed topic allowlist, payload bounds, QoS 1 manual ACK and durable rejection audit (unit tested; live broker not verified)
 - [ ] Backpressure, retries, idempotency and dead-letter handling
 - [x] Stored canonical-event to unit-aware ML inference adapter and demo API endpoint\n- [ ] Streaming persistence and replay
 - [ ] Alert delivery, acknowledgement and escalation
