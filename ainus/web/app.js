@@ -87,6 +87,20 @@ function connectStream() {
   $("connection").textContent = `Demo stream · ${role.replaceAll("_", " ")} view`;
 }
 
+async function loadIntelligenceSummary() {
+  try {
+    const response = await fetch("/api/intelligence/summary");
+    if (!response.ok) throw new Error("Intelligence summary unavailable");
+    const result = await response.json();
+    $("intel-profiles").textContent = result.profiles;
+    $("intel-observations").textContent = result.observations;
+    $("intel-skills").textContent = result.learner_skill_records;
+    $("intel-status").textContent = "Shared intelligence APIs online · " + result.mode.replaceAll("_", " ") + " · " + result.domains.length + " connected domains defined.";
+  } catch (error) {
+    $("intel-status").textContent = "Intelligence status unavailable: " + error.message;
+  }
+}
+
 async function start() {
   try {
     const [health, assets] = await Promise.all([
@@ -95,6 +109,7 @@ async function start() {
     ]);
     $("asset-count").textContent = assets.assets.length;
     $("stored-count").textContent = health.stored_sensor_events;
+    await loadIntelligenceSummary();
     renderStorageStatus(health);
     if (!health.ingestion_enabled) {
       $("csv-import").disabled = true;
