@@ -1,7 +1,6 @@
 """Retryable local-to-cloud replication command."""
 import argparse
 import json
-import os
 import sys
 
 from .config import settings
