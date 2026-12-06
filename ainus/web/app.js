@@ -47,6 +47,24 @@ function renderAssessment(observation, prediction) {
   </div>`;
 }
 
+function renderStorageStatus(health) {
+  const sync = health.cloud_sync || {
+    total: health.stored_sensor_events,
+    synced: 0,
+    pending: health.stored_sensor_events,
+    failed: 0,
+  };
+  if (!health.cloud_storage_configured) {
+    $("cloud-sync").textContent = "LOCAL";
+    $("cloud-sync-note").textContent =
+      sync.pending + " waiting · cloud not configured";
+    return;
+  }
+  $("cloud-sync").textContent = sync.synced + " / " + sync.total;
+  $("cloud-sync-note").textContent =
+    sync.pending + " pending · " + sync.failed + " failed";
+}
+
 function connectStream() {
   if (source) source.close();
   const role = $("role-select").value;
@@ -77,6 +95,7 @@ async function start() {
     ]);
     $("asset-count").textContent = assets.assets.length;
     $("stored-count").textContent = health.stored_sensor_events;
+    renderStorageStatus(health);
     if (!health.ingestion_enabled) {
       $("csv-import").disabled = true;
       $("import-status").textContent = "CSV ingestion is disabled outside explicit local demo mode.";
