@@ -9,14 +9,14 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 class SensorMeasurement(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    value: float
+    value: float = Field(allow_inf_nan=False)
     unit: str = Field(min_length=1, max_length=32)
     sensor_id: str | None = Field(default=None, max_length=128)
     quality: Literal["good", "uncertain", "bad", "stale", "missing"] = "good"
 
 
 class CanonicalSensorEvent(BaseModel):
-    """One timestamped observation envelope containing one or more named measurements."""
+    """One timestamped observation envelope containing named measurements."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -44,7 +44,7 @@ class CanonicalSensorEvent(BaseModel):
         return value.astimezone(timezone.utc)
 
     def model_feature_values(self) -> dict[str, float]:
-        """Map the current demo model's known channels; never invent missing readings."""
+        """Map known demo channels; never invent missing readings."""
         aliases = {
             "temperature": ("temperature", "temperature_c"),
             "vibration": ("vibration", "vibration_mm_s"),
