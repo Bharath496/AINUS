@@ -171,3 +171,13 @@ def test_event_rows_and_import_audit_commit_as_one_transaction(tmp_path):
     with pytest.raises(Exception):
         store.persist_import_batch([second_event], "batch-one", "org-a", "second.csv", 1, 0)
     assert store.count_events("org-a") == 1
+
+
+def test_csv_rejects_unheaded_extra_values(tmp_path):
+    store = EventStore(tmp_path / "extra.sqlite3")
+    lines = csv_text().splitlines()
+    lines[1] += ",unexpected-value"
+    result = import_csv_text("\n".join(lines), store)
+    assert result["accepted_rows"] == 0
+    assert result["rejected_rows"] == 1
+    assert store.count_events() == 0
