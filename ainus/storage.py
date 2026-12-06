@@ -1,6 +1,7 @@
 """SQLite event store with idempotent event IDs and versioned migrations."""
 import json
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 from .event_schema import CanonicalSensorEvent
@@ -19,8 +20,20 @@ class EventStore:
         connection.execute("PRAGMA journal_mode = WAL")
         return connection
 
+    @contextmanager
+    def _connection(self):
+        connection = self._connect()
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def _migrate(self):
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS schema_migrations (
                     version INTEGER PRIMARY KEY,
@@ -71,7 +84,7 @@ class EventStore:
 
     def insert_event(self, event: CanonicalSensorEvent) -> bool:
         payload = event.model_dump(mode="json")
-        with self._connect() as connection:
+        with self._connection() as connection:
             cursor = connection.execute(
                 """INSERT OR IGNORE INTO sensor_events
                 (event_id, organization_id, site_id, asset_id, observed_at,
