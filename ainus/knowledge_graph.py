@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 EntityType = Literal["individual", "learner", "asset", "organization"]
-RelationType = Literal["owns", "operates", "maintains", "studies", "depends_on", "observed_on", "mitigates", "belongs_to"]
+RelationType = Literal["owns", "operates", "maintains", "studies", "depends_on", "observed_on", "mitigates", "belongs_to", "guardian_of"]
 
 class GraphEdgeInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
