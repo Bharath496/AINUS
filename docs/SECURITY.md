@@ -1,13 +1,13 @@
 # Security, privacy and operational safety
 
 ## Current status
-AINUS has a local synthetic-data demo mode, durable SQLite event/inference storage, optional PostgreSQL replication and an OIDC JWT verification foundation for non-demo API routes. The OIDC middleware validates signature, issuer, audience, expiry, subject and organization claim, and checks caller-supplied organization IDs in query parameters and JSON bodies against the verified claim. This is not complete production authorization: role-to-permission enforcement, database-level row security, browser session integration, production key management, secret rotation and independent security review remain outstanding. Do not expose demo mode to the public internet or submit confidential plant data.
+AINUS has a local synthetic-data demo mode, durable SQLite event/inference storage, optional PostgreSQL replication and an OIDC JWT verification foundation for non-demo API routes. The OIDC middleware validates signature, issuer, audience, expiry, subject and organization claim, and checks caller-supplied organization IDs in query parameters and JSON bodies against the verified claim. This is not complete production authorization: record-level ownership authorization, database-level row security, browser session integration, production key management, secret rotation and independent security review remain outstanding. Authenticated API requests and denials now generate metadata-only append-only audit events in local SQLite; administrators can read their tenant's events through the audit endpoint. Audit storage is not yet externally replicated or tamper-evident against a privileged host/database administrator. Do not expose demo mode to the public internet or submit confidential plant data.
 
 ## Required before real data
 - [x] Verify OIDC bearer tokens and match request organization IDs to verified tenant claims at the API boundary.
 - [x] Apply route-level role gates for platform_admin, org_admin, operator, technician, educator and guardian claims.
 - [ ] Enforce resource-level ownership, learner-self access, asset assignments and per-record least privilege.
-- [ ] Derive tenant identity directly in every persistence operation and add database-level row security.
+- [ ] Derive tenant identity directly in every persistence operation and add database-level row security.\n- [ ] Enforce record-level ownership, learner-self access, guardian-to-learner relationships and asset assignments.
 - Apply least-privilege roles to assets, maintenance records and feedback.
 - Encrypt transport and storage; keep secrets out of source control.
 - Define retention, deletion, export and incident response procedures.
