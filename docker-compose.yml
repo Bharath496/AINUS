@@ -5,4 +5,10 @@ services:
       - "8000:8000"
     environment:
       AINUS_ENV: demo
+      AINUS_DATABASE_PATH: /app/data/ainus.sqlite3
+    volumes:
+      - ainus-data:/app/data
     restart: unless-stopped
+
+volumes:
+  ainus-data:
