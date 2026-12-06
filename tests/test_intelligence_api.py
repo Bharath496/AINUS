@@ -12,7 +12,7 @@ from ainus.intelligence import IntelligenceStore
 def test_personal_assessment_requires_consent_and_returns_explainable_outputs(tmp_path, monkeypatch):
     monkeypatch.setattr(auth, "settings", SimpleNamespace(environment="demo"))
     monkeypatch.setattr(auth, "settings", SimpleNamespace(environment="demo"))
-    monkeypatch.setattr(intelligence_api, "_require_demo", lambda: None)
+    monkeypatch.setattr(intelligence_api, "_require_demo", lambda *roles: None)
     monkeypatch.setattr(intelligence_api, "store", IntelligenceStore(tmp_path / "intel.sqlite3"))
     monkeypatch.setattr(intelligence_api, "consent_store", ConsentStore(tmp_path / "intel.sqlite3"))
     monkeypatch.setattr(intelligence_api, "feedback_store", FeedbackStore(tmp_path / "intel.sqlite3"))
@@ -42,7 +42,7 @@ def test_personal_assessment_requires_consent_and_returns_explainable_outputs(tm
 
 def test_adaptive_learning_path_api_uses_learner_mastery(tmp_path, monkeypatch):
     monkeypatch.setattr(auth, "settings", SimpleNamespace(environment="demo"))
-    monkeypatch.setattr(intelligence_api, "_require_demo", lambda: None)
+    monkeypatch.setattr(intelligence_api, "_require_demo", lambda *roles: None)
     monkeypatch.setattr(intelligence_api, "store", IntelligenceStore(tmp_path / "learning.sqlite3"))
     monkeypatch.setattr(intelligence_api, "consent_store", ConsentStore(tmp_path / "learning.sqlite3"))
     client = TestClient(app)
@@ -65,7 +65,7 @@ def test_cross_domain_graph_api_is_scoped_and_idempotent(tmp_path, monkeypatch):
     from ainus.knowledge_graph import KnowledgeGraphStore
 
     monkeypatch.setattr(auth, "settings", SimpleNamespace(environment="demo"))
-    monkeypatch.setattr(intelligence_api, "_require_demo", lambda: None)
+    monkeypatch.setattr(intelligence_api, "_require_demo", lambda *roles: None)
     monkeypatch.setattr(intelligence_api, "graph_store", KnowledgeGraphStore(tmp_path / "graph.sqlite3"))
     client = TestClient(app)
     edge = {
