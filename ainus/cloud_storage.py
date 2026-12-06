@@ -57,6 +57,23 @@ class PostgresCloudStore:
                 """CREATE INDEX IF NOT EXISTS idx_ainus_cloud_site_time
                 ON ainus_sensor_events (organization_id, site_id, observed_at DESC)"""
             )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS ainus_inference_runs (
+                    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                    organization_id TEXT NOT NULL,
+                    event_id TEXT NOT NULL,
+                    asset_id TEXT NOT NULL,
+                    model_version TEXT NOT NULL,
+                    prediction_json JSONB NOT NULL,
+                    inference_created_at TIMESTAMPTZ NOT NULL,
+                    cloud_received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    UNIQUE (organization_id, event_id, model_version)
+                )"""
+            )
+            connection.execute(
+                """CREATE INDEX IF NOT EXISTS idx_ainus_cloud_inference_asset_time
+                ON ainus_inference_runs (organization_id, asset_id, inference_created_at DESC)"""
+            )
 
     def insert_events(self, events: list[CanonicalSensorEvent]) -> int:
         if not events:
@@ -86,6 +103,28 @@ class PostgresCloudStore:
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb)
                     ON CONFLICT (organization_id, event_id) DO NOTHING""",
                     row,
+                )
+                inserted += max(0, cursor.rowcount)
+        return inserted
+
+    def insert_inference_runs(self, runs: list[dict]) -> int:
+        if not runs:
+            return 0
+        inserted = 0
+        with self._connect() as connection:
+            for run in runs:
+                cursor = connection.execute(
+                    """INSERT INTO ainus_inference_runs
+                    (organization_id, event_id, asset_id, model_version,
+                     prediction_json, inference_created_at)
+                    VALUES (%s, %s, %s, %s, %s::jsonb, %s)
+                    ON CONFLICT (organization_id, event_id, model_version) DO NOTHING""",
+                    (
+                        run["organization_id"], run["event_id"], run["asset_id"],
+                        run["model_version"],
+                        json.dumps(run["prediction"], separators=(",", ":"), sort_keys=True),
+                        run["created_at"],
+                    ),
                 )
                 inserted += max(0, cursor.rowcount)
         return inserted
