@@ -89,12 +89,6 @@ def run_subscriber(
     def on_message(client, userdata, message):
         try:
             result = persist_mqtt_message(message.topic, message.payload, store)
-            client.ack(message.mid, message.qos)
-            LOGGER.info(
-                "MQTT event persisted: event_id=%s duplicate=%s",
-                result["event_id"],
-                result["duplicate"],
-            )
         except Exception as error:
             try:
                 store.record_mqtt_rejection(message.topic, message.payload, str(error))
@@ -106,6 +100,13 @@ def run_subscriber(
                 LOGGER.exception(
                     "MQTT message could not be persisted or dead-lettered; left unacknowledged"
                 )
+            return
+        client.ack(message.mid, message.qos)
+        LOGGER.info(
+            "MQTT event persisted: event_id=%s duplicate=%s",
+            result["event_id"],
+            result["duplicate"],
+        )
 
 
     client.on_connect = on_connect
