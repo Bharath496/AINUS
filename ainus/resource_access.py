@@ -25,11 +25,11 @@ def require_entity_access(
     if roles.intersection({"platform_admin", "org_admin"}):
         return
 
-    graph = KnowledgeGraphStore(database_path)
     if entity_type == "learner":
         if "learner_self" in roles and identity.subject == entity_id:
             return
         if "guardian" in roles:
+            graph = KnowledgeGraphStore(database_path)
             edges = graph.neighborhood(organization_id, "individual", identity.subject, limit=300)
             if any(
                 edge["relation"] == "guardian_of"
@@ -47,6 +47,7 @@ def require_entity_access(
             return
     elif entity_type == "asset":
         if roles.intersection({"operator", "technician"}):
+            graph = KnowledgeGraphStore(database_path)
             edges = graph.neighborhood(organization_id, "individual", identity.subject, limit=300)
             if any(
                 edge["relation"] in {"owns", "operates", "maintains"}
