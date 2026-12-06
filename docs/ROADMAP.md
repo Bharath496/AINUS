@@ -59,7 +59,7 @@ AINUS is delivered in verifiable stages. A checkbox means the code exists and ha
 - [ ] Deployment runbooks, incident response and support model
 - [ ] Pilot acceptance criteria, safety review and operational sign-off
 
-## Stage 6 — Multi-industry expansion
+## Stage 6 — Unified four-domain intelligence\n- [x] Shared entity profiles for individuals, learners, assets and organizations (experimental demo)\n- [x] Idempotent behavioural observation store with organization/entity/domain scoping\n- [x] Personalized robust-baseline anomaly scoring with minimum-history safeguards\n- [x] Initial adaptive learner-mastery heuristic and next-step guidance\n- [ ] Consent, authenticated identity, tenant isolation and user-controlled data lifecycle\n- [ ] Validated personalized recommendation engine with feedback and outcome evaluation\n- [ ] Early-risk models calibrated against domain-specific, real-world outcomes\n- [ ] Adaptive learning policy validated with educators and learner outcome data\n- [ ] Cross-domain model registry, feature governance and privacy-preserving evaluation\n\n## Stage 7 — Multi-industry expansion
 - [ ] Stable domain-adapter interface and industry-specific schemas
 - [ ] Validate one additional asset-heavy domain at a time
 - [ ] Preserve tenant-specific model and data boundaries
