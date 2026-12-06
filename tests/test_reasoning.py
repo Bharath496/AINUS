@@ -37,3 +37,12 @@ def test_early_risk_detects_large_deviation_without_claiming_probability():
     assert result["status"] == "screened"
     assert result["risk_band"] == "elevated"
     assert "not a failure probability" in result["notice"]
+
+
+def test_early_risk_includes_non_causal_counterfactual_explanation():
+    history = [{"x": 1.0 + (i % 2) * 0.1, "y": 2.0 + (i % 2) * 0.1} for i in range(12)]
+    result = assess_early_risk(history, {"x": 9.0, "y": 2.0})
+    scenario = result["counterfactual_scenarios"][0]
+    assert scenario["feature"] == "x"
+    assert scenario["causal_claim"] is False
+    assert scenario["score_reduction"] > 0
