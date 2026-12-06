@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from .config import settings
 from .schemas import FeedbackRecord, SensorObservation
 from .service import AINUSService
 from .simulator import ASSETS, make_observation
@@ -68,7 +69,7 @@ def predict(observation: SensorObservation):
 
 @app.post("/api/feedback")
 def feedback(record: FeedbackRecord):
-    if len(feedback_records) >= 5000:
+    if len(feedback_records) >= max(1, settings.max_feedback_records):
         feedback_records.pop(0)
     item = record.model_dump()
     item["stored_as_training_label"] = False
@@ -97,7 +98,7 @@ async def events(user_role: UserRole = "operator"):
                 }
                 yield encode_sse(payload)
                 tick += 1
-            await asyncio.sleep(2)
+            await asyncio.sleep(max(0.1, settings.event_interval_seconds))
 
     return StreamingResponse(
         generate(),
