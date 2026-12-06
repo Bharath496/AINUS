@@ -1,4 +1,5 @@
 import asyncio
+import csv
 import json
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -92,6 +93,8 @@ async def ingest_csv(request: Request, filename: str = "upload.csv"):
         return import_csv_text(csv_text, event_store, filename[:255])
     except UnicodeDecodeError as error:
         raise HTTPException(status_code=400, detail="CSV must be UTF-8 encoded.") from error
+    except csv.Error as error:
+        raise HTTPException(status_code=422, detail=f"Malformed CSV: {error}") from error
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
