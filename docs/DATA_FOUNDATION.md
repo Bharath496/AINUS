@@ -75,20 +75,20 @@ SQLite is the correct zero-cost local starting point, not the final multi-tenant
 
 ## 4. Reproducible benchmark
 
-The labelled benchmark pipeline is `ainus/ml/benchmark.py`. Its input CSV requires:
+The labelled benchmark pipeline is `ainus/ml/benchmark.py`. Its input is the same canonical event CSV format used by ingestion, with one additional `fault_label` column. This keeps source identity, site/asset identity, timestamps, quality and measurements consistent between stored observations and benchmark records.
 
-`asset_id, observed_at, temperature, vibration, pressure, current, operating_hours, fault_label`
+The label column must contain binary values `0` (healthy) or `1` (fault), with label provenance documented. The benchmark requires all five demo channels to be present and good quality: temperature, vibration, pressure, current and operating hours. It requires one consistent unit per feature across the dataset. It does not silently convert units; mixed units are rejected.
 
-The split uses scikit-learn `GroupShuffleSplit` grouped by `asset_id`; all rows from a held-out asset stay out of training. A fixed random seed, feature list, dataset SHA-256, code revision, train/test asset lists and metrics are written to `benchmark_report.json`. A majority-class baseline is reported beside the Random Forest model. Metrics include precision, recall, F1, PR-AUC, ROC-AUC and the confusion matrix.
+The split uses scikit-learn `GroupShuffleSplit` grouped by `site_id/asset_id`; all rows from a held-out asset stay out of training. A fixed random seed, feature units, dataset SHA-256, code revision, environment versions, model parameters, train/test asset groups and metrics are written to `benchmark_report.json`. A majority-class baseline is reported beside the Random Forest model. Metrics include precision, recall, F1, PR-AUC, ROC-AUC and the confusion matrix. Incomplete or non-good-quality events are excluded and counted in the report.
 
 Generate an explicitly synthetic smoke-test dataset and run the benchmark:
 
 ```bash
 python -m ainus.ml.generate_benchmark_data --output data/synthetic_benchmark.csv --seed 42
-python -m ainus.ml.benchmark --csv data/synthetic_benchmark.csv --output artifacts/benchmark --seed 42
+python -m ainus.ml.benchmark --csv data/synthetic_benchmark.csv --output artifacts/benchmark --seed 42 --dataset-source "AINUS synthetic generator" --dataset-license "MIT project-generated demo data" --label-provenance "synthetic rule labels"
 ```
 
-Synthetic smoke-test scores are only a software test. They are not industrial evidence. For real experiments, record the dataset licence, version, checksum, sensor units, asset identity, label provenance and maintenance-event definition. Keep assets and time windows separated; do not randomly split overlapping windows from the same physical machine across train and test. Tune thresholds on validation data and keep a final untouched holdout.
+Synthetic smoke-test scores are only a software test. They are not industrial evidence. For real experiments, record the dataset licence, version, checksum, sensor units, asset identity, label provenance and maintenance-event definition. Keep assets separated; do not randomly split overlapping windows from the same physical machine across train and test. Tune thresholds on validation data and keep a final untouched holdout.
 
 ## 5. Research and implementation references
 
@@ -104,4 +104,4 @@ Synthetic smoke-test scores are only a software test. They are not industrial ev
 - The CSV format is strict and currently expects JSON measurements per row; source-specific CSV mapping is future work.
 - No schema evolution beyond v1.0 is implemented yet.
 - The benchmark is a single deterministic group holdout, not repeated nested cross-validation or a prospective industrial trial.
-- The current ML feature adapter is limited to five demo channels and does not convert arbitrary engineering units.
+- The current ML feature adapter is limited to five demo channels and does not convert arbitrary engineering units. Benchmark input adds a separate binary label field to the canonical event CSV; labels are not part of production sensor events.
