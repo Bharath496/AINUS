@@ -39,6 +39,7 @@ AINUS is developed in eight gated stages. A stage is complete only when implemen
 
 ## 5. Unified four-domain dashboard
 - [x] Four-domain product overview and shared intelligence status panel
+- [x] Interactive synthetic scenario lab for all four capabilities
 - [x] Existing industrial asset stream, assessment and CSV ingestion retained
 - [ ] Interactive personal, risk, learning and anomaly workspaces
 - [ ] Cross-domain drill-down, accessible charts, export and browser tests
