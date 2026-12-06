@@ -40,7 +40,6 @@ def build_recommendations(
         reverse=True,
     )
     if high_deviation:
-        names = [name for name, _ in high_deviation[:3]]
         candidates.append(Recommendation(
             code="investigate_deviation",
             title="Investigate an unusual change",
