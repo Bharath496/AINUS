@@ -129,6 +129,18 @@ def source_health(organization_id: str, stale_after_seconds: int = 300):
     }
 
 
+@app.get("/api/inference/history")
+def inference_history(organization_id: str, limit: int = 100):
+    if settings.environment != "demo":
+        raise HTTPException(status_code=503, detail="Authenticated inference history is not enabled yet.")
+    bounded_limit = max(1, min(limit, 500))
+    return {
+        "organization_id": organization_id,
+        "count": len(event_store.list_inference_runs(organization_id, bounded_limit)),
+        "runs": event_store.list_inference_runs(organization_id, bounded_limit),
+    }
+
+
 @app.post("/api/inference/replay")
 def replay_unprocessed_events(
     organization_id: str,
