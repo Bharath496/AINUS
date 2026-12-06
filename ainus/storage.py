@@ -1,4 +1,5 @@
 """SQLite event store with idempotent event IDs and versioned migrations."""
+import hashlib
 import json
 import sqlite3
 from contextlib import contextmanager
@@ -117,6 +118,23 @@ class EventStore:
                 )
                 connection.execute(
                     "INSERT INTO schema_migrations(version, applied_at) VALUES (2, CURRENT_TIMESTAMP)"
+                )
+            if 3 not in applied:
+                connection.execute(
+                    """CREATE TABLE IF NOT EXISTS mqtt_rejections (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        topic TEXT NOT NULL,
+                        payload_sha256 TEXT NOT NULL,
+                        payload_size_bytes INTEGER NOT NULL,
+                        error TEXT NOT NULL,
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )"""
+                )
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_mqtt_rejections_created ON mqtt_rejections(created_at)"
+                )
+                connection.execute(
+                    "INSERT INTO schema_migrations(version, applied_at) VALUES (3, CURRENT_TIMESTAMP)"
                 )
 
     @staticmethod
@@ -258,3 +276,20 @@ class EventStore:
             "pending": int(row["pending"] or 0),
             "failed": int(row["failed"] or 0),
         }
+
+    def record_mqtt_rejection(self, topic: str, payload: bytes, error: str) -> None:
+        digest = hashlib.sha256(payload).hexdigest()
+        with self._connection() as connection:
+            connection.execute(
+                """INSERT INTO mqtt_rejections
+                (topic, payload_sha256, payload_size_bytes, error)
+                VALUES (?, ?, ?, ?)""",
+                (topic[:512], digest, len(payload), error[:1000]),
+            )
+
+    def count_mqtt_rejections(self) -> int:
+        with self._connection() as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) AS count FROM mqtt_rejections"
+            ).fetchone()
+        return int(row["count"])
