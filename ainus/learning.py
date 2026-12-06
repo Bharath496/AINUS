@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 
+LEARNING_PLANNER_VERSION = "ainus-prerequisite-planner-v1"
+
 
 def build_learning_path(
     curriculum: list[dict],
@@ -85,6 +87,7 @@ def build_learning_path(
         })
     next_skill = next((item for item in path if item["status"] != "demonstrated"), None)
     return {
+        "engine_version": LEARNING_PLANNER_VERSION,
         "path": path,
         "recommended_next_skill": next_skill["skill_id"] if next_skill else None,
         "mastery_threshold": mastery_threshold,
