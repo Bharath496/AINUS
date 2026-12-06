@@ -45,6 +45,12 @@ python -m ainus.ml.benchmark --csv data/synthetic_benchmark.csv --output artifac
 
 Optional DL experiment: `pip install -e ".[deep-learning]" && python -m ainus.dl.train`.
 
+## Shared four-domain intelligence (experimental)
+
+The `/api/intelligence` API supports organization-scoped profiles, behaviour observations, personalized anomaly assessments, early-risk trend screening, explainable recommendations, persistent human feedback, learner mastery estimates and prerequisite-aware learning paths. Use `POST /api/intelligence/assess` to record an observation and receive a baseline assessment, risk screen and recommendation set. Use `POST /api/intelligence/learning/path` with an educator-defined prerequisite graph to build a learner-specific path. Feedback is a review signal, never silently treated as ground truth.
+
+Data lifecycle endpoints provide local export and deletion for an entity. They are demo-only and do not automatically erase cloud replicas or backups. Authentication, verified tenant resolution and consent enforcement remain required before real personal or learner data can be processed.
+
 ## Data ingestion
 
 The canonical event contract and strict CSV format are documented in [DATA_FOUNDATION.md](docs/DATA_FOUNDATION.md). Example file: [examples/canonical_sensor_events.csv](examples/canonical_sensor_events.csv).
