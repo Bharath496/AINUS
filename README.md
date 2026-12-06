@@ -113,7 +113,7 @@ MIT. See [LICENSE](LICENSE).
 AINUS uses SQLite as its local edge-first write store and PostgreSQL (Neon-compatible) as an idempotent cloud replica. The local database remains usable when the network is down. A retryable outbox tracks unsynced rows; the cloud copy uses the same `(organization_id, event_id)` uniqueness key. The cloud replica is considered synchronized only after the cloud transaction commits and the local outbox is marked. A crash between those steps is safe: the next sync replays the event and PostgreSQL ignores the duplicate.
 
 1. Create a free Neon PostgreSQL project at https://neon.com/ and copy its pooled connection string.
-2. Set `AINUS_CLOUD_DATABASE_URL` to that string. It must include `sslmode=require` or stronger. Keep the secret out of Git and frontend code.
+2. Copy `.env.example` to `.env` and set `AINUS_CLOUD_DATABASE_URL` to that string. The `.env` file is git-ignored. Never paste the real connection string into source code or commit it. It must include `sslmode=require` or stronger. Keep the secret out of Git and frontend code.
 3. Install cloud support with `pip install -e ".[cloud]"`.
 4. Run `python -m ainus.sync` to replicate pending local events. Schedule this command periodically when the app is online.
 5. Check `GET /api/storage/stats` for pending, synced and failed counts.
