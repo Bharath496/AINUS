@@ -169,8 +169,10 @@ class IntelligenceStore:
             inserted = cursor.rowcount == 1
             rows = db.execute("""SELECT features_json FROM intelligence_observations
                 WHERE organization_id=? AND entity_type=? AND entity_id=? AND domain=?
-                ORDER BY observed_at DESC, id DESC LIMIT 101""",
-                (item.organization_id, item.entity_type, item.entity_id, item.domain)).fetchall()
+                  AND observation_id != ?
+                ORDER BY observed_at DESC, id DESC LIMIT 100""",
+                (item.organization_id, item.entity_type, item.entity_id, item.domain,
+                 item.observation_id)).fetchall()
         baseline: dict[str, list[float]] = {}
         for row in reversed(rows):
             for name, value in json.loads(row["features_json"]).items():
@@ -206,6 +208,23 @@ class IntelligenceStore:
             "domain": item.domain, "feature_assessments": scores,
             "baseline_note": "Personalized baseline uses prior observations for this entity and domain; fewer than five samples are insufficient for scoring.",
         }
+
+
+    def recent_observations(
+        self, organization_id: str, entity_type: str, entity_id: str,
+        domain: str, limit: int = 100,
+    ) -> list[dict]:
+        bounded_limit = max(1, min(limit, 500))
+        with self._connection() as db:
+            rows = db.execute("""SELECT observation_id, observed_at, features_json, context_json
+                FROM intelligence_observations WHERE organization_id=? AND entity_type=?
+                AND entity_id=? AND domain=? ORDER BY observed_at DESC, id DESC LIMIT ?""",
+                (organization_id, entity_type, entity_id, domain, bounded_limit)).fetchall()
+        return [
+            {"observation_id": row["observation_id"], "observed_at": row["observed_at"],
+             "features": json.loads(row["features_json"]), "context": json.loads(row["context_json"])}
+            for row in reversed(rows)
+        ]
 
     def record_learning_attempt(self, item: LearningAttempt) -> dict:
         now = datetime.now(timezone.utc).isoformat()
