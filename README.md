@@ -61,7 +61,7 @@ The importer accepts one organization per batch, validates rows before writing, 
 
 ## Hybrid local + cloud storage
 
-AINUS uses SQLite as its local edge-first write store and PostgreSQL as an idempotent cloud replica. Local ingestion continues when the network is unavailable. A durable outbox tracks unsynced rows; the cloud copy uses the same `(organization_id, event_id)` uniqueness key. The local rows are marked synced only after the cloud transaction commits. A crash between those steps is safe: retrying is idempotent.
+AINUS uses SQLite as its local edge-first write store and PostgreSQL as an idempotent cloud replica. Local ingestion continues when the network is unavailable. Durable outboxes track unsynced events and inference runs; cloud writes are idempotent on `(organization_id, event_id)` for events and `(organization_id, event_id, model_version)` for inference history. The local rows are marked synced only after the cloud transaction commits. A crash between those steps is safe: retrying is idempotent.
 
 1. Create a free Neon PostgreSQL project at https://neon.com/ and copy its **pooled** connection string.
 2. Copy `.env.example` to `.env` and set `AINUS_CLOUD_DATABASE_URL` to that pooled URL with `sslmode=require` or stronger. Never commit or share the secret.
