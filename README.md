@@ -128,7 +128,7 @@ Create a consistent local SQLite snapshot with an integrity check and SHA-256 ma
 python -m ainus.backup --output-dir backups/local --keep 14
 ```
 
-Create and verify an independent local archive of the cloud PostgreSQL database (requires PostgreSQL client tools `pg_dump` and `pg_restore`, and the direct, non-pooler Neon connection string):
+Create and verify an independent local archive of the cloud PostgreSQL database (requires PostgreSQL client tools `pg_dump` and `pg_restore`, and `AINUS_CLOUD_BACKUP_DATABASE_URL` set to the direct, non-pooler Neon connection string). Keep `AINUS_CLOUD_DATABASE_URL` as the pooled connection string for application sync:
 
 ```bash
 python -m ainus.cloud_backup --output-dir backups/cloud --keep 14
