@@ -28,6 +28,26 @@ The MVP currently uses generated data only. No industrial accuracy, reduced down
 
 Dataset ingestion must record source, licence, version, checksum, feature schema, units, sampling frequency, missingness, label provenance and preprocessing revision.
 
+## Additional dataset candidates for the four-domain platform
+
+These are candidate validation datasets, not datasets already downloaded or integrated. Check the source page and terms again before each use; record exact version and checksum.
+
+### Personalized behaviour and anomaly detection
+- **UCI HARTH (CC BY 4.0):** 22 participants, two body-worn accelerometers, 50 Hz, professionally annotated free-living activities. Suitable for subject-held-out activity-pattern modelling and per-subject baselines. It is activity recognition data, not health diagnosis or preference ground truth. https://archive.ics.uci.edu/dataset/779/harth
+- **UCI Human Activity Recognition Using Smartphones (CC BY 4.0):** 30 volunteers, six activities, inertial sensor windows and subject IDs. Suitable as a smaller reproducible subject-disjoint baseline. https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones
+
+### Adaptive learning and early educational risk
+- **Open University Learning Analytics Dataset (OULAD, CC BY 4.0):** anonymized course, learner, assessment and VLE interaction tables covering more than 30,000 students and seven selected courses. Suitable for temporal early-warning and learning-analytics experiments. Split by learner and course presentation; never treat correlation as causal learning impact. https://archive.ics.uci.edu/dataset/349/open+university+learning+analytics+dataset
+- **UCI Student Performance (CC BY 4.0):** small tabular academic dataset suitable for a simple baseline only; it does not contain detailed interaction sequences and must not be presented as adaptive knowledge tracing. https://archive.ics.uci.edu/dataset/320/student-performance
+- **ASSISTments datasets:** useful for knowledge tracing, but follow the dataset-specific access agreement and privacy terms. FoundationalASSIST is gated and CC BY-NC 4.0 with responsible-use conditions; do not use it for commercial training or redistribute it without permission. https://www.etrialstestbed.org/data-sets/publicly-available-data-sets and https://huggingface.co/datasets/ASSISTments/FoundationalASSIST
+
+### Validation rules
+- Keep subjects, learners, assets and full operating runs disjoint across train/validation/test where relevant. Avoid random row splits that leak identity or temporal context.
+- Use chronological prediction cutoffs for early-risk tasks and report lead time, calibration, false-alert burden and abstention.
+- For learner models, separate student-level data and course presentations; report subgroup performance and never automate high-stakes placement or discipline.
+- For personal behaviour, model only consented, purpose-limited signals. Do not infer medical conditions, mental health, identity or sensitive traits from activity traces.
+- Commercial use is limited to datasets whose licenses permit it; CC BY-NC datasets are research-only unless separate permission is obtained.
+- No dataset is considered approved until license, privacy, source provenance, checksum, feature mapping and data-processing terms are recorded.
 ## Hypotheses and research questions
 
 Primary hypothesis: asset-specific adaptation and organization context can improve maintenance triage over a global model without creating an unacceptable false-alert burden.
