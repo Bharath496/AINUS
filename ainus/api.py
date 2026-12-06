@@ -89,7 +89,7 @@ def assets():
 
 @app.post("/api/events/ingest")
 def ingest_event(event: CanonicalSensorEvent):
-    require_api_access()
+    require_api_access(("operator", "technician", "org_admin"))
     event = event.model_copy(update={"received_at": datetime.now(timezone.utc)})
     inserted = event_store.insert_event(event)
     return {"accepted": inserted, "duplicate": not inserted, "event_id": event.event_id}
@@ -117,7 +117,7 @@ async def ingest_csv(request: Request, filename: str = "upload.csv"):
 
 @app.get("/api/storage/stats")
 def storage_stats():
-    identity = require_api_access()
+    identity = require_api_access(("org_admin",))
     if identity:
         return {"backend": "sqlite", "cloud_storage_configured": bool(settings.cloud_database_url),
                 "note": "Detailed cross-tenant storage counts are available only in demo mode."}
@@ -136,7 +136,7 @@ def storage_stats():
 
 @app.get("/api/sources/health")
 def source_health(organization_id: str, stale_after_seconds: int = 300):
-    require_api_access()
+    require_api_access(("operator", "technician", "org_admin"))
     return {
         "organization_id": organization_id,
         "stale_after_seconds": max(1, min(stale_after_seconds, 86400)),
@@ -147,7 +147,7 @@ def source_health(organization_id: str, stale_after_seconds: int = 300):
 
 @app.get("/api/inference/history")
 def inference_history(organization_id: str, limit: int = 100):
-    require_api_access()
+    require_api_access(("operator", "technician", "org_admin"))
     bounded_limit = max(1, min(limit, 500))
     runs = event_store.list_inference_runs(organization_id, bounded_limit)
     return {
@@ -163,7 +163,7 @@ def replay_unprocessed_events(
     user_role: UserRole = "operator",
     limit: int = 100,
 ):
-    require_api_access()
+    require_api_access(("technician", "org_admin"))
     bounded_limit = max(1, min(limit, 200))
     pending = event_store.list_unpredicted_events(organization_id, MODEL_VERSION, bounded_limit)
     completed = []
@@ -199,7 +199,7 @@ def predict_stored_event(
     user_role: UserRole = "operator",
     user_id: str | None = None,
 ):
-    require_api_access()
+    require_api_access(("operator", "technician", "org_admin"))
     payload = event_store.get_event(organization_id, event_id)
     if payload is None:
         raise HTTPException(status_code=404, detail="Stored event not found.")
@@ -253,13 +253,13 @@ def predict_stored_event(
 
 @app.post("/api/predict")
 def predict(observation: SensorObservation):
-    require_api_access()
+    require_api_access(("operator", "technician", "org_admin"))
     return service.predict(observation)
 
 
 @app.post("/api/feedback")
 def feedback(record: FeedbackRecord):
-    require_api_access()
+    require_api_access(("operator", "technician", "org_admin"))
     item = record.model_dump()
     item["stored_as_training_label"] = False
     saved = event_store.save_feedback(item)
@@ -302,7 +302,7 @@ async def events(user_role: UserRole = "operator"):
 
 @app.get("/api/feedback/summary")
 def feedback_summary(organization_id: str | None = None, limit: int = 20):
-    identity = require_api_access()
+    identity = require_api_access(("technician", "org_admin"))
     if identity:
         organization_id = identity.organization_id
     records = event_store.list_feedback(organization_id, limit)
