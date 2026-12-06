@@ -1,62 +1,106 @@
 import asyncio
 import json
-from pathlib import Path
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse,StreamingResponse
-from fastapi.staticfiles import StaticFiles
-from .schemas import FeedbackRecord,SensorObservation
-from .service import AINUSService
-from .simulator import ASSETS,make_observation
+from pathlib import Path
+from typing import Literal
 
-service=AINUSService()
-feedback_records=[]
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+from .schemas import FeedbackRecord, SensorObservation
+from .service import AINUSService
+from .simulator import ASSETS, make_observation
+
+service = AINUSService()
+feedback_records = []
+UserRole = Literal["operator", "technician", "maintenance_manager", "plant_manager"]
+
 
 @asynccontextmanager
-async def lifespan(app:FastAPI):
+async def lifespan(app: FastAPI):
     yield
 
-app=FastAPI(title="AINUS API",description="Adaptive industrial operational intelligence — decision support only.",version="0.1.0",lifespan=lifespan)
-WEB_DIR=Path(__file__).parent/"web"
-app.mount("/static",StaticFiles(directory=WEB_DIR),name="static")
 
-@app.get("/",response_class=HTMLResponse)
+app = FastAPI(
+    title="AINUS API",
+    description="Adaptive industrial operational intelligence — decision support only.",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+WEB_DIR = Path(__file__).parent / "web"
+app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+
+@app.get("/", response_class=HTMLResponse)
 def dashboard():
-    return (WEB_DIR/"index.html").read_text(encoding="utf-8")
+    return (WEB_DIR / "index.html").read_text(encoding="utf-8")
+
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","service":"AINUS","ml_model_ready":service.ml.ready,"mode":"synthetic_demo","safety":"human_review_required"}
+    return {
+        "status": "ok",
+        "service": "AINUS",
+        "ml_model_ready": service.ml.ready,
+        "mode": "synthetic_demo",
+        "safety": "human_review_required",
+    }
+
 
 @app.get("/api/assets")
 def assets():
-    return {"assets":ASSETS,"data_notice":"Demo asset registry; no real equipment connected."}
+    return {
+        "assets": ASSETS,
+        "data_notice": "Demo asset registry; no real equipment connected.",
+    }
+
 
 @app.post("/api/predict")
-def predict(observation:SensorObservation):
+def predict(observation: SensorObservation):
     return service.predict(observation)
 
+
 @app.post("/api/feedback")
-def feedback(record:FeedbackRecord):
-    if len(feedback_records)>=5000: feedback_records.pop(0)
-    item=record.model_dump()
-    item["stored_as_training_label"]=False
+def feedback(record: FeedbackRecord):
+    if len(feedback_records) >= 5000:
+        feedback_records.pop(0)
+    item = record.model_dump()
+    item["stored_as_training_label"] = False
     feedback_records.append(item)
-    return {"accepted":True,"message":"Feedback recorded for review; it is not automatically used as a training label."}
+    return {
+        "accepted": True,
+        "message": (
+            "Feedback recorded for review; it is not automatically used as a training label."
+        ),
+    }
+
 
 @app.get("/api/events")
-async def events():
+async def events(user_role: UserRole = "operator"):
     async def generate():
-        tick=0
+        tick = 0
         while True:
             for asset in ASSETS:
-                observation=make_observation(asset,tick)
-                result=service.predict(observation)
-                yield f"data: {json.dumps({'observation':observation.model_dump(),'prediction':result})}\n\n"
-                tick+=1
+                observation = make_observation(asset, tick).model_copy(
+                    update={"user_role": user_role}
+                )
+                result = service.predict(observation)
+                payload = {
+                    "observation": observation.model_dump(),
+                    "prediction": result,
+                }
+                yield f"data: {json.dumps(payload)}\\n\\n"
+                tick += 1
             await asyncio.sleep(2)
-    return StreamingResponse(generate(),media_type="text/event-stream",headers={"Cache-Control":"no-cache","X-Accel-Buffering":"no"})
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
 
 @app.get("/api/feedback/summary")
 def feedback_summary():
-    return {"total":len(feedback_records),"records":feedback_records[-20:]}
+    return {"total": len(feedback_records), "records": feedback_records[-20:]}
