@@ -1,9 +1,11 @@
 """Demo-only API routes for AINUS's shared four-domain intelligence layer."""
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 
 from .config import settings
 from .reasoning import build_recommendations
 from .risk import assess_early_risk
+from .learning import build_learning_path
 from .intelligence import (
     BehaviourObservation, EntityProfileInput, IntelligenceStore, LearningAttempt,
 )
@@ -79,3 +81,23 @@ def assess_entity(item: BehaviourObservation):
         "recommendation_engine": recommendations,
         "human_review_required": True,
     }
+
+
+class LearningPathRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    organization_id: str = Field(min_length=1, max_length=100)
+    learner_id: str = Field(min_length=1, max_length=128)
+    curriculum: list[dict] = Field(min_length=1, max_length=300)
+    target_skill: str | None = Field(default=None, max_length=128)
+
+
+@router.post("/learning/path")
+def adaptive_learning_path(item: LearningPathRequest):
+    _require_demo()
+    mastery = store.learner_mastery(item.organization_id, item.learner_id)
+    try:
+        return build_learning_path(
+            item.curriculum, mastery, target_skill=item.target_skill
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
