@@ -49,8 +49,10 @@ AINUS is developed in eight gated stages. A stage is complete only when implemen
 - [x] Organization-scoped intelligence keys
 - [x] Local entity export and deletion endpoints
 - [x] Versioned purpose-specific consent receipts and withdrawal; personal/learner observation writes require current consent
-- [ ] OIDC/OAuth authentication and server-side authorization
-- [ ] Tenant identity from verified claims, never caller-supplied organization IDs
+- [x] OIDC JWT signature, issuer, audience, expiry and subject verification
+- [x] Verified organization claim matched against request query/body tenant IDs
+- [ ] Role-to-permission mapping and resource-level authorization
+- [ ] Browser login/session integration and tenant identity from verified claims throughout persistence
 - [ ] RBAC, consent receipts, purpose limitation and audit trail
 - [ ] Cloud deletion propagation, retention and backup lifecycle
 - [ ] Threat model and independent security review
