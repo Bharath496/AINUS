@@ -76,6 +76,7 @@ async function start() {
       fetch("/api/assets").then((response) => response.json()),
     ]);
     $("asset-count").textContent = assets.assets.length;
+    $("stored-count").textContent = health.stored_sensor_events;
     $("connection").textContent =
       health.status === "ok" ? "Demo stream connected" : "Service unavailable";
   } catch (error) {
@@ -111,7 +112,7 @@ async function importCsv() {
     $("import-status").textContent =
       `Import complete: ${result.accepted_rows} stored, ${result.duplicate_rows} duplicates, ${result.rejected_rows} rejected (of ${result.total_rows}).`;
     const health = await fetch("/api/health").then((item) => item.json());
-    $("asset-count").textContent = $("asset-count").textContent;
+    $("stored-count").textContent = health.stored_sensor_events;
     $("import-status").textContent += ` Total stored events: ${health.stored_sensor_events}.`;
   } catch (error) {
     $("import-status").textContent = `Import error: ${error.message}`;
