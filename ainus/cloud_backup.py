@@ -100,9 +100,9 @@ def main():
     parser.add_argument("--output-dir", default="backups/cloud")
     parser.add_argument("--keep", type=int, default=14)
     args = parser.parse_args()
-    database_url = settings.cloud_database_url.strip()
+    database_url = settings.cloud_backup_database_url.strip()
     if not database_url:
-        parser.error("AINUS_CLOUD_DATABASE_URL is not configured")
+        parser.error("AINUS_CLOUD_BACKUP_DATABASE_URL is not configured (use the direct, non-pooler connection string)")
     print(json.dumps(backup_cloud(database_url, args.output_dir, args.keep), indent=2))
 
 
