@@ -1,4 +1,4 @@
-"""Reproducible asset-held-out benchmark for labelled feature CSVs."""
+"""Reproducible asset-held-out benchmark using canonical event CSV plus labels."""
 import argparse
 import csv
 import hashlib
@@ -25,7 +25,39 @@ from sklearn.metrics import (
 from sklearn.model_selection import GroupShuffleSplit
 
 FEATURES = ["temperature", "vibration", "pressure", "current", "operating_hours"]
-REQUIRED = {"asset_id", "observed_at", "fault_label", *FEATURES}
+ALIASES = {
+    "temperature": ("temperature", "temperature_c"),
+    "vibration": ("vibration", "vibration_mm_s"),
+    "pressure": ("pressure", "pressure_bar"),
+    "current": ("current", "current_a"),
+    "operating_hours": ("operating_hours",),
+}
+REQUIRED = {
+    "event_id", "organization_id", "site_id", "asset_id", "source_id",
+    "observed_at", "measurements_json", "fault_label",
+}
+
+
+def _extract_features(row: dict) -> tuple[dict[str, float], dict[str, str]] | None:
+    raw = json.loads(row["measurements_json"])
+    if not isinstance(raw, dict):
+        raise ValueError("measurements_json must be a JSON object")
+    values = {}
+    units = {}
+    for feature, aliases in ALIASES.items():
+        match = next((raw[name] for name in aliases if name in raw), None)
+        if not isinstance(match, dict) or match.get("quality", "good") != "good":
+            return None
+        value = match.get("value")
+        unit = match.get("unit")
+        if value is None or not unit:
+            return None
+        numeric = float(value)
+        if not np.isfinite(numeric):
+            raise ValueError(f"{feature} must be finite")
+        values[feature] = numeric
+        units[feature] = str(unit)
+    return values, units
 
 
 def run_benchmark(
@@ -37,53 +69,85 @@ def run_benchmark(
     label_provenance: str = "unspecified",
 ) -> dict:
     source = Path(csv_path)
-    raw = source.read_bytes()
+    raw_bytes = source.read_bytes()
     with source.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
-        missing = sorted(REQUIRED - set(reader.fieldnames or []))
+        headers = reader.fieldnames or []
+        missing = sorted(REQUIRED - set(headers))
         if missing:
-            raise ValueError(f"Missing benchmark columns: {', '.join(missing)}")
+            raise ValueError(f"Missing canonical benchmark columns: {', '.join(missing)}")
+        if len(headers) != len(set(headers)):
+            raise ValueError("Benchmark CSV contains duplicate column names")
         rows = list(reader)
 
     input_rows = len(rows)
-    rows = [
-        row for row in rows
-        if row.get("asset_id") and row.get("observed_at")
-        and all(row.get(feature) not in (None, "") for feature in FEATURES)
-        and row.get("fault_label") not in (None, "")
-    ]
-    if not rows:
-        raise ValueError("No complete benchmark rows remain after required-field filtering")
+    usable = []
+    units_by_feature = {feature: set() for feature in FEATURES}
+    seen_event_ids = set()
+    organizations = set()
 
-    parsed_times = []
     for row_number, row in enumerate(rows, start=2):
+        if any(not row.get(name) for name in REQUIRED):
+            continue
         try:
             observed_at = datetime.fromisoformat(row["observed_at"].replace("Z", "+00:00"))
             if observed_at.tzinfo is None or observed_at.utcoffset() is None:
-                raise ValueError("timestamp has no timezone")
-            parsed_times.append(observed_at.astimezone(timezone.utc).timestamp())
-        except ValueError as error:
-            raise ValueError(
-                f"Invalid observed_at timestamp on benchmark row {row_number}: {error}"
-            ) from error
+                raise ValueError("observed_at timestamp has no timezone")
+            observed_epoch = observed_at.astimezone(timezone.utc).timestamp()
+            features = _extract_features(row)
+            if features is None:
+                continue
+            values, units = features
+            label = int(row["fault_label"])
+            if label not in (0, 1) or str(label) != row["fault_label"].strip():
+                raise ValueError("fault_label must be exactly 0 or 1")
+            event_key = (row["organization_id"], row["event_id"])
+            if event_key in seen_event_ids:
+                raise ValueError("duplicate organization_id/event_id")
+            seen_event_ids.add(event_key)
+            organizations.add(row["organization_id"])
+            for feature, unit in units.items():
+                units_by_feature[feature].add(unit)
+            usable.append({
+                "group": f'{row["site_id"]}/{row["asset_id"]}',
+                "asset_id": row["asset_id"],
+                "observed_epoch": observed_epoch,
+                "values": values,
+                "label": label,
+            })
+        except (ValueError, TypeError, json.JSONDecodeError) as error:
+            raise ValueError(f"Invalid benchmark row {row_number}: {error}") from error
 
-    try:
-        x = np.asarray(
-            [[float(row[name]) for name in FEATURES] for row in rows], dtype=float
+    if len(organizations) > 1:
+        raise ValueError("A benchmark dataset must contain exactly one organization")
+    if not usable:
+        raise ValueError("No complete canonical events with all required good-quality channels")
+    inconsistent_units = {
+        feature: sorted(units)
+        for feature, units in units_by_feature.items()
+        if len(units) != 1
+    }
+    if inconsistent_units:
+        raise ValueError(
+            "Each feature must use one consistent unit across the dataset: "
+            + json.dumps(inconsistent_units, sort_keys=True)
         )
-        y = np.asarray([int(row["fault_label"]) for row in rows], dtype=int)
-    except (TypeError, ValueError) as error:
-        raise ValueError(f"Invalid numeric feature or fault_label value: {error}") from error
-    if not np.isfinite(x).all():
-        raise ValueError("Feature values must be finite numbers")
-    if not set(np.unique(y)).issubset({0, 1}):
-        raise ValueError("fault_label must contain only 0 or 1")
 
-    groups = np.asarray([row["asset_id"] for row in rows])
+    x = np.asarray(
+        [[item["values"][feature] for feature in FEATURES] for item in usable],
+        dtype=float,
+    )
+    y = np.asarray([item["label"] for item in usable], dtype=int)
+    groups = np.asarray([item["group"] for item in usable])
     if len(np.unique(groups)) < 2:
-        raise ValueError("At least two distinct assets are required for asset-held-out evaluation")
+        raise ValueError("At least two distinct site/asset groups are required")
+    if len(np.unique(y)) < 2:
+        raise ValueError("The dataset must contain healthy and fault labels")
 
-    order = sorted(range(len(rows)), key=lambda i: (groups[i], parsed_times[i], i))
+    order = sorted(
+        range(len(usable)),
+        key=lambda i: (groups[i], usable[i]["observed_epoch"], i),
+    )
     x, y, groups = x[order], y[order], groups[order]
     splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=seed)
     train_idx, test_idx = next(splitter.split(x, y, groups=groups))
@@ -148,17 +212,18 @@ def run_benchmark(
         },
         "dataset": {
             "file_name": source.name,
-            "sha256": hashlib.sha256(raw).hexdigest(),
+            "sha256": hashlib.sha256(raw_bytes).hexdigest(),
             "input_rows": int(input_rows),
-            "rows_after_required_field_filter": int(len(rows)),
-            "dropped_incomplete_rows": int(input_rows - len(rows)),
+            "usable_rows": int(len(usable)),
+            "dropped_incomplete_rows": int(input_rows - len(usable)),
             "source": dataset_source,
             "license": dataset_license,
             "label_provenance": label_provenance,
+            "feature_units": {key: next(iter(value)) for key, value in units_by_feature.items()},
             "train_rows": int(len(train_idx)),
             "test_rows": int(len(test_idx)),
-            "train_assets": sorted(np.unique(groups[train_idx]).tolist()),
-            "test_assets": sorted(np.unique(groups[test_idx]).tolist()),
+            "train_asset_groups": sorted(np.unique(groups[train_idx]).tolist()),
+            "test_asset_groups": sorted(np.unique(groups[test_idx]).tolist()),
         },
         "features": FEATURES,
         "label": "fault_label",
@@ -170,12 +235,12 @@ def run_benchmark(
             "random_state": seed,
         },
         "split_strategy": (
-            "GroupShuffleSplit by asset_id; held-out assets are never in training"
+            "GroupShuffleSplit by site_id/asset_id; held-out asset groups never appear in training"
         ),
         "code_revision": revision,
         "metrics": metrics,
         "limitations": [
-            "Requires independently labelled data with at least two assets and both classes in each split.",
+            "Requires independently labelled canonical events with consistent units and all five good-quality channels.",
             "One random group split is a baseline, not a complete statistical comparison.",
             "Do not interpret these metrics as field performance unless the dataset is representative and independently governed.",
         ],
@@ -190,7 +255,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--csv", required=True,
-        help="Labelled CSV with asset_id, observed_at, five features and fault_label",
+        help="Canonical event CSV with an additional binary fault_label column",
     )
     parser.add_argument("--output", default="artifacts/benchmark")
     parser.add_argument("--seed", type=int, default=42)
