@@ -1,72 +1,86 @@
 # AINUS delivery roadmap
 
-AINUS is delivered in verifiable stages. A checkbox means the code exists and has automated coverage where practical; it does not imply industrial validation or production approval.
+AINUS is developed in eight gated stages. A stage is complete only when implementation, automated tests, security checks and required external validation all pass. A code checkbox does not imply real-world model validity or production approval.
 
-## Stage 0 — Reproducible MVP baseline
-- [x] FastAPI service and browser dashboard
-- [x] Synthetic sensor event stream
-- [x] ML anomaly and fault baseline
-- [x] Per-asset rolling baseline and contextual recommendations
-- [x] Human-review boundary and feedback capture without automatic relabelling
-- [x] Optional LSTM autoencoder research module
-- [x] Tests, Docker and CI
+## 1. Shared recommendation and reasoning engine
+- [x] Evidence-linked, explainable recommendation objects
+- [x] Context-aware guidance for anomaly and learning domains
+- [x] Human-review requirement and uncertainty notices
+- [x] Persistent human feedback separated from ground-truth labels
+- [x] Feedback-aware review signals; no automatic model retraining
+- [ ] Persisted recommendation lineage, versioning and outcome evaluation
+- [ ] Role/consent-aware recommendation policies
 
-## Stage 1 — Data foundation and evaluation
-- [x] Canonical sensor event schema v1.0 with source, tenant/site/asset identity, UTC timestamps and quality
-- [x] SQLite durable event storage, migrations, idempotency, indexes and atomic batch persistence
-- [x] Durable human feedback capture with explicit no-auto-training-label boundary
-- [x] Strict CSV ingestion with row validation and duplicate detection
-- [x] Reproducible asset-held-out synthetic benchmark and dataset provenance report
-- [x] PostgreSQL cloud replica adapter and retryable SQLite outbox sync (requires a user-provisioned database)
-- [x] Local SQLite backup utility with integrity check and checksum manifest
-- [x] Cloud PostgreSQL archive utility with verification and retention (requires PostgreSQL client tools)
-- [ ] Production-grade tenant isolation, cloud migrations and managed database operations
-- [ ] Repeated group cross-validation, temporal holdout and model/data registry
+## 2. Early-risk prediction pipeline
+- [x] Longitudinal entity history and robust deviation screening
+- [x] Recent-trend screening with minimum-history safeguards
+- [x] Explainable signals and explicit unknown state
+- [ ] Domain-specific forecasting and calibrated uncertainty
+- [ ] Temporal/group-held-out validation on documented real-world datasets
+- [ ] Alert lifecycle, acknowledgement and escalation
 
-## Stage 2 — Ingestion and operational observability
-- [x] TLS MQTT subscriber with fixed topic allowlist, payload bounds, QoS 1 manual acknowledgement and durable rejection audit (live broker not yet verified)
-- [x] Stored canonical-event to unit-aware ML inference adapter
-- [x] Durable inference history keyed by organization, event and model version
-- [x] Retryable cloud replication for inference history
-- [x] Idempotent stored-event inference API
-- [x] Bounded replay API for events without an inference result
-- [x] Source freshness summary based on locally received events
-- [ ] Heartbeat-aware source health, queue backpressure and retry orchestration
-- [ ] Alert lifecycle: delivery, acknowledgement, escalation and closure
-- [ ] Configurable source mappings and richer data-quality diagnostics
+## 3. Historical personalization and feedback
+- [x] Organization/entity/domain-scoped profiles and observations
+- [x] Per-entity robust baselines and bounded history retrieval
+- [x] Persistent human recommendation feedback
+- [x] Feedback influences review prioritization, not automatic training labels
+- [ ] Time-aware preference and behaviour models
+- [ ] Consent, retention and feedback outcome/bias evaluation
 
-## Stage 3 — Research-grade intelligence
-- [ ] Train and evaluate on licensed, documented industrial datasets
-- [ ] Calibrate risk and uncertainty on held-out assets
-- [ ] Compare global, per-asset and transfer-learning approaches
-- [ ] Evaluate multimodal vibration and acoustic features
-- [ ] Explainability, drift detection and model monitoring
-- [ ] Independent validation with industrial partner data
+## 4. Adaptive learning and knowledge-gap analysis
+- [x] Persistent learner-skill mastery heuristic
+- [x] Educator-supplied prerequisite graph planner
+- [x] Personalized next-skill selection and prerequisite blocking
+- [x] Cycle and invalid-prerequisite validation
+- [ ] Rich knowledge-tracing model comparison
+- [ ] Validated content recommendation and spaced-retrieval policy
+- [ ] Educator/learner evaluation using consented real outcomes
 
-## Stage 4 — Organization-ready product
-- [ ] Authentication, authorization, RBAC and server-enforced tenant isolation
-- [ ] Asset registry, maintenance plans, work orders and spare-parts context
-- [ ] Retrieval over approved equipment manuals and maintenance history
-- [ ] Role-aware explanations and recommendation workflow
-- [ ] Persistent feedback, audit, privacy, retention and export controls
-- [ ] Site, line and fleet-level operational dashboards
+## 5. Unified four-domain dashboard
+- [x] Four-domain product overview and shared intelligence status panel
+- [x] Existing industrial asset stream, assessment and CSV ingestion retained
+- [ ] Interactive personal, risk, learning and anomaly workspaces
+- [ ] Cross-domain drill-down, accessible charts, export and browser tests
 
-## Stage 5 — Production readiness
+## 6. Authentication, consent, privacy and tenant isolation
+- [x] Demo-mode write APIs explicitly gated
+- [x] Organization-scoped intelligence keys
+- [x] Local entity export and deletion endpoints
+- [ ] OIDC/OAuth authentication and server-side authorization
+- [ ] Tenant identity from verified claims, never caller-supplied organization IDs
+- [ ] RBAC, consent receipts, purpose limitation and audit trail
+- [ ] Cloud deletion propagation, retention and backup lifecycle
 - [ ] Threat model and independent security review
-- [ ] Load, failure-recovery and resilience testing
-- [ ] Model monitoring, rollback and human override
-- [ ] Scheduled off-device backups and verified restore drills
-- [ ] Deployment runbooks, incident response and support model
-- [ ] Pilot acceptance criteria, safety review and operational sign-off
 
-## Stage 6 — Unified four-domain intelligence\n- [x] Shared entity profiles for individuals, learners, assets and organizations (experimental demo)\n- [x] Idempotent behavioural observation store with organization/entity/domain scoping\n- [x] Personalized robust-baseline anomaly scoring with minimum-history safeguards\n- [x] Initial adaptive learner-mastery heuristic and next-step guidance\n- [ ] Consent, authenticated identity, tenant isolation and user-controlled data lifecycle\n- [ ] Validated personalized recommendation engine with feedback and outcome evaluation\n- [ ] Early-risk models calibrated against domain-specific, real-world outcomes\n- [ ] Adaptive learning policy validated with educators and learner outcome data\n- [ ] Cross-domain model registry, feature governance and privacy-preserving evaluation\n\n## Stage 7 — Multi-industry expansion
-- [ ] Stable domain-adapter interface and industry-specific schemas
-- [ ] Validate one additional asset-heavy domain at a time
-- [ ] Preserve tenant-specific model and data boundaries
-- [ ] Re-run domain-shift and safety validation for each domain
+## 7. Real-world validation
+- [x] Synthetic smoke-test benchmark and data provenance boundary
+- [ ] Licensed, documented datasets for each target domain
+- [ ] Entity/group and temporal holdout evaluation
+- [ ] Calibration, confidence intervals, subgroup and domain-shift analysis
+- [ ] Reproducibility, independent review and partner pilot acceptance
 
-## Completion definition
+## 8. Deployment, monitoring, backups and recovery
+- [x] Containerized local deployment and CI
+- [x] Local SQLite and cloud PostgreSQL backup utilities with checksums
+- [ ] User-provisioned cloud database and live connector verification
+- [ ] Automated off-device backup schedule and restore drills
+- [ ] Production secrets, observability, alerting and SLOs
+- [ ] Load, resilience, disaster-recovery and security acceptance
+- [ ] Production runbooks, rollback and operational sign-off
 
-AINUS is not complete merely because the dashboard runs. A production-capable release requires validated real-world data, calibrated models, secure tenant boundaries, persistent audit and feedback, monitored integrations, recovery drills, documented operating procedures and independent acceptance by an industrial partner.
+## Differentiators to build into AINUS
+- **Personal baselines:** compare each entity with its own history and context, not only global thresholds.
+- **Evidence-linked recommendations:** every suggestion carries the signals and rationale behind it.
+- **Uncertainty-aware intelligence:** show insufficient data and unknown states rather than false confidence.
+- **Counterfactual explanations:** when validated, show which feature changes would alter a recommendation.
+- **Feedback provenance:** separate reviewer feedback, verified outcomes and model labels.
+- **Typed cross-domain knowledge graph:** connect skills, assets, events, risks and interventions only through explicit relationships and tenant permissions.
+- **Privacy-first learning:** consent, purpose limitation, export/deletion and data minimization are core platform capabilities.
+- **Human-in-the-loop outcome learning:** learn from verified outcomes, not unverified clicks.
+- **Model/data lineage:** version models, feature sets, datasets, evaluations and recommendation policies.
+- **Edge-to-cloud continuity:** remain locally resilient and synchronize safely when connectivity returns.
 
-AINUS remains advisory-only. It must never directly actuate equipment or replace a qualified maintenance or safety decision.
+## Completion gate
+AINUS is complete only after all eight stages are implemented and all applicable checks pass. External dependencies must also be verified: actual cloud project, live connectors, authorized datasets, identity provider, production hosting and restore drills. Until then, status remains **in development**. A successful CI run alone is not a completion claim.
+
+AINUS remains decision support. It must not directly actuate equipment or replace qualified human decisions.
