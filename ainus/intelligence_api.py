@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import settings
+from .auth import require_api_access
 from .reasoning import build_recommendations
 from .risk import assess_early_risk
 from .learning import build_learning_path
@@ -67,11 +68,7 @@ def _require_personal_data_consent(item: BehaviourObservation) -> None:
         raise HTTPException(status_code=403, detail=f"Current consent is required for purpose: {purpose}.")
 
 def _require_demo() -> None:
-    if settings.environment != "demo":
-        raise HTTPException(
-            status_code=503,
-            detail="Intelligence write APIs remain disabled until authentication and tenant authorization are implemented.",
-        )
+    require_api_access()
 
 
 @router.get("/summary")
