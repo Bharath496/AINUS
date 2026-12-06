@@ -75,6 +75,8 @@ def run_benchmark(
     with source.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         headers = reader.fieldnames or []
+        if any(not name or not name.strip() for name in headers):
+            raise ValueError("Benchmark CSV column names must not be blank")
         missing = sorted(REQUIRED - set(headers))
         if missing:
             raise ValueError(f"Missing canonical benchmark columns: {', '.join(missing)}")
