@@ -1,5 +1,8 @@
 import csv
 import json
+import io
+
+import pytest
 
 from fastapi.testclient import TestClient
 
@@ -14,7 +17,7 @@ def csv_text(event_id="event-1", organization="org-a", observed_at="2026-01-01T1
         "temperature_c": {"value": 70.0, "unit": "Cel", "quality": "good"},
         "vibration_mm_s": {"value": 0.4, "unit": "mm/s", "quality": "good"},
     }
-    output = __import__("io").StringIO()
+    output = io.StringIO()
     writer = csv.DictWriter(output, fieldnames=[
         "event_id", "organization_id", "site_id", "asset_id", "source_id",
         "observed_at", "measurements_json",
@@ -38,12 +41,8 @@ def test_canonical_event_requires_timezone_and_rejects_extra_fields():
     event = CanonicalSensorEvent.model_validate(payload)
     assert event.observed_at.tzinfo is not None
     payload["unexpected"] = "not allowed"
-    try:
+    with pytest.raises(Exception):
         CanonicalSensorEvent.model_validate(payload)
-    except Exception:
-        pass
-    else:
-        raise AssertionError("Unknown event fields must be rejected")
 
 
 def test_canonical_event_rejects_naive_timestamp():
@@ -52,11 +51,8 @@ def test_canonical_event_rejects_naive_timestamp():
         "source_id": "gateway-1", "observed_at": "2026-01-01T10:00:00",
         "measurements": {"temperature_c": {"value": 60, "unit": "Cel"}},
     }
-    try:
+    with pytest.raises(Exception):
         CanonicalSensorEvent.model_validate(payload)
-    except Exception:
-        return
-    raise AssertionError("Naive timestamps must be rejected")
 
 
 def test_sqlite_event_store_persists_and_deduplicates(tmp_path):
@@ -93,3 +89,23 @@ def test_csv_api_imports_and_reports_duplicates(tmp_path, monkeypatch):
         assert first.json()["accepted_rows"] == 1
         assert second.json()["duplicate_rows"] == 1
         assert client.get("/api/storage/stats").json()["backend"] == "sqlite"
+
+
+def test_missing_measurement_is_explicit_and_never_mapped_as_a_feature():
+    event = CanonicalSensorEvent(
+        organization_id="org-a",
+        site_id="site-1",
+        asset_id="motor-1",
+        source_id="gateway-1",
+        observed_at="2026-01-01T10:00:00Z",
+        measurements={
+            "temperature_c": {"value": None, "unit": "Cel", "quality": "missing"}
+        },
+    )
+    assert event.model_feature_values() == {}
+    with pytest.raises(Exception):
+        CanonicalSensorEvent(
+            organization_id="org-a", site_id="site-1", asset_id="motor-1",
+            source_id="gateway-1", observed_at="2026-01-01T10:00:00Z",
+            measurements={"temperature_c": {"value": None, "unit": "Cel", "quality": "good"}},
+        )
