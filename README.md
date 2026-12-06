@@ -116,7 +116,7 @@ The adapter requires all five model channels to be present and good quality. It 
 - `GET /api/events` — synthetic Server-Sent Events stream
 - `POST /api/events/ingest` — canonical event persistence
 - `POST /api/ingest/csv` — CSV batch ingestion
-- `GET /api/storage/stats` — local event/inference cloud sync and MQTT rejection counts
+- `GET /api/storage/stats` — local event/inference sync, feedback counts and MQTT rejection counts
 - `GET /api/sources/health?organization_id=demo-factory` — source freshness and quality summary
 - `GET /api/inference/history?organization_id=demo-factory` — persisted inference history
 - `POST /api/inference/replay?organization_id=demo-factory&limit=100` — process a bounded batch of stored events without a result
