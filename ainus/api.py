@@ -110,6 +110,7 @@ def storage_stats():
         "sensor_event_count": event_store.count_events(),
         "cloud_storage_configured": bool(settings.cloud_database_url),
         "cloud_sync": event_store.cloud_sync_stats(),
+        "mqtt_rejection_count": event_store.count_mqtt_rejections(),
         "note": "Local SQLite edge store; cloud replication runs separately through the retryable sync command.",
     }
 
