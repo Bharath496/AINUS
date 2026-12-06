@@ -54,8 +54,8 @@ AINUS is developed in eight gated stages. A stage is complete only when implemen
 - [x] Route-level role gates for platform_admin, org_admin, operator, technician, educator and guardian
 - [ ] Resource-level ownership, learner-self access and per-record authorization
 - [ ] Browser login/session integration and tenant identity from verified claims throughout persistence
-- [x] Purpose-specific consent receipts and local export/deletion controls
-- [ ] Immutable audit trail, access logs and verified-outcome history
+- [x] Append-only metadata audit of authenticated API requests and denials with tenant-scoped admin read endpoint
+- [ ] Consent lifecycle, model/recommendation outcome audit events and external tamper protection
 - [ ] Cloud deletion propagation, retention and backup lifecycle
 - [ ] Threat model and independent security review
 
