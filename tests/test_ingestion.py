@@ -1,0 +1,93 @@
+import csv
+import json
+
+from fastapi.testclient import TestClient
+
+from ainus.api import app
+from ainus.event_schema import CanonicalSensorEvent
+from ainus.ingestion import import_csv_text
+from ainus.storage import EventStore
+
+
+def csv_text(event_id="event-1", organization="org-a", observed_at="2026-01-01T10:00:00Z"):
+    measurements = {
+        "temperature_c": {"value": 70.0, "unit": "Cel", "quality": "good"},
+        "vibration_mm_s": {"value": 0.4, "unit": "mm/s", "quality": "good"},
+    }
+    output = __import__("io").StringIO()
+    writer = csv.DictWriter(output, fieldnames=[
+        "event_id", "organization_id", "site_id", "asset_id", "source_id",
+        "observed_at", "measurements_json",
+    ])
+    writer.writeheader()
+    writer.writerow({
+        "event_id": event_id, "organization_id": organization, "site_id": "site-1",
+        "asset_id": "motor-1", "source_id": "csv-import",
+        "observed_at": observed_at,
+        "measurements_json": json.dumps(measurements),
+    })
+    return output.getvalue()
+
+
+def test_canonical_event_requires_timezone_and_rejects_extra_fields():
+    payload = {
+        "organization_id": "org-a", "site_id": "site-1", "asset_id": "motor-1",
+        "source_id": "gateway-1", "observed_at": "2026-01-01T10:00:00Z",
+        "measurements": {"temperature_c": {"value": 60, "unit": "Cel"}},
+    }
+    event = CanonicalSensorEvent.model_validate(payload)
+    assert event.observed_at.tzinfo is not None
+    payload["unexpected"] = "not allowed"
+    try:
+        CanonicalSensorEvent.model_validate(payload)
+    except Exception:
+        pass
+    else:
+        raise AssertionError("Unknown event fields must be rejected")
+
+
+def test_canonical_event_rejects_naive_timestamp():
+    payload = {
+        "organization_id": "org-a", "site_id": "site-1", "asset_id": "motor-1",
+        "source_id": "gateway-1", "observed_at": "2026-01-01T10:00:00",
+        "measurements": {"temperature_c": {"value": 60, "unit": "Cel"}},
+    }
+    try:
+        CanonicalSensorEvent.model_validate(payload)
+    except Exception:
+        return
+    raise AssertionError("Naive timestamps must be rejected")
+
+
+def test_sqlite_event_store_persists_and_deduplicates(tmp_path):
+    path = tmp_path / "nested" / "events.sqlite3"
+    store = EventStore(path)
+    first = import_csv_text(csv_text(), store)
+    second = import_csv_text(csv_text(), store)
+    assert first["accepted_rows"] == 1
+    assert second["duplicate_rows"] == 1
+    assert store.count_events("org-a") == 1
+    assert store.list_events("org-a")[0]["asset_id"] == "motor-1"
+
+
+def test_csv_rejects_mixed_organizations_before_writing(tmp_path):
+    store = EventStore(tmp_path / "events.sqlite3")
+    mixed = csv_text() + csv_text("event-2", "org-b").splitlines(keepends=True)[1]
+    try:
+        import_csv_text(mixed, store)
+    except ValueError as error:
+        assert "exactly one organization" in str(error)
+    else:
+        raise AssertionError("Mixed-organization CSV must be rejected")
+    assert store.count_events() == 0
+
+
+def test_csv_api_imports_and_reports_duplicates():
+    with TestClient(app) as client:
+        payload = csv_text()
+        first = client.post("/api/ingest/csv?filename=fixture.csv", content=payload)
+        second = client.post("/api/ingest/csv?filename=fixture.csv", content=payload)
+        assert first.status_code == 200
+        assert first.json()["accepted_rows"] == 1
+        assert second.json()["duplicate_rows"] == 1
+        assert client.get("/api/storage/stats").json()["backend"] == "sqlite"
