@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ainus.api import app
+from ainus import auth
 from ainus.config import Settings
 from ainus.storage import EventStore
 
@@ -57,10 +58,9 @@ def test_stored_event_inference_api_uses_persisted_event(tmp_path, monkeypatch):
     store = EventStore(path)
     event = make_event()
     store.insert_event(event)
-    monkeypatch.setattr(
-        "ainus.api.settings",
-        Settings(environment="demo", database_path=str(path)),
-    )
+    demo_settings = Settings(environment="demo", database_path=str(path))
+    monkeypatch.setattr("ainus.api.settings", demo_settings)
+    monkeypatch.setattr(auth, "settings", demo_settings)
     monkeypatch.setattr("ainus.api.event_store", store)
     with TestClient(app) as client:
         response = client.post(
