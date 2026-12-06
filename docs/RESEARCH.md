@@ -1,25 +1,83 @@
-# AINUS research protocol
+# AINUS research and validation protocol
 
-## Primary hypothesis
-Asset-specific adaptation plus organization context can improve operational anomaly triage compared with a single global baseline, without unacceptable increases in false alarms.
+## Research position
 
-## Research questions
-1. Does per-asset normalization improve detection under asset-to-asset variation?
-2. How quickly can a model adapt to a new asset with limited normal observations?
-3. Does combining sensor evidence with maintenance context improve action prioritization?
-4. How does performance change under operating-regime shift and missing sensor values?
-5. Can calibrated uncertainty reduce inappropriate maintenance escalation?
+Predictive maintenance is a mature research area, not an unsolved problem by itself. AINUS must therefore avoid claiming novelty from simply combining an Isolation Forest, a Random Forest and an LSTM. The research contribution to test is **reliable, asset-aware decision support under domain shift and sparse labels**, with recommendations tailored to an organization's operating constraints and the human role receiving them.
 
-## Experimental controls
-- Split by asset identity and time; never randomly mix adjacent windows across train and test.
-- Fit scalers and baselines only on training/allowed adaptation windows.
-- Report unseen-asset performance separately from adapted-asset performance.
-- Compare rules-only, global ML, asset-adapted ML and context-enriched variants.
-- Keep a frozen holdout set; log dataset hashes, code revision and random seeds.
-- Treat feedback as noisy until verified by a qualified reviewer.
+The MVP currently uses generated data only. No industrial accuracy, reduced downtime, remaining-useful-life estimate, or economic benefit has been demonstrated.
 
-## Metrics
-Precision, recall, F1, PR-AUC, false alerts per asset-hour, detection lead time, calibration error, Brier score, RUL MAE/RMSE where labels support it, and maintenance decision utility.
+## Evidence reviewed
+
+- A 2024 review of intelligent predictive-maintenance architecture documents the range of fault-diagnosis and prognostics datasets, including CWRU, Paderborn, PRONOSTIA, IMS, NASA C-MAPSS and PHM Society datasets: https://doi.org/10.1016/j.ssci.2024.106590
+- The PHM Society's 2024 review summarizes methods and challenges across PHM data challenges and highlights the lack of unified evaluation guidance: https://doi.org/10.36001/ijphm.2024.v15i2.3993
+- The UCI AI4I 2020 dataset contains 10,000 rows and is explicitly synthetic; it is useful for reproducible pipeline smoke tests, not proof of field performance: https://archive.ics.uci.edu/dataset/601/ai4i+2020+predictive+maintenance+dataset
+- NASA's PCoE repository provides run-to-failure datasets, including turbofan degradation simulation. The C-MAPSS records are simulated engine trajectories: https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/
+- Paderborn University's bearing dataset includes synchronized vibration and motor-current signals and is licensed CC BY-NC 4.0; commercial use requires permission: https://mb.uni-paderborn.de/en/kat/research/bearing-datacenter
+- OPC UA defines information, message, communication and conformance models for interoperable industrial information exchange. It is a future read-only ingestion option, not currently implemented: https://reference.opcfoundation.org/specs/OPC-10000-1/4/
+- ISA/IEC 62443 describes cybersecurity requirements and lifecycle practices for industrial automation and control systems: https://www.isa.org/standards-and-publications/isa-standards/isa-iec-62443-series
+- NIST AI RMF organizes AI risk management around Govern, Map, Measure and Manage, with ongoing measurement and lifecycle governance: https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-ai-rmf-10
+- Recent methodological work emphasizes machine/run-level splits, fitting preprocessing only on training data, and reporting more than accuracy: https://www.mdpi.com/2075-1702/14/2/164
+- Predictive-maintenance evaluation should include episode-level false alarms, missed events and lead time, not only pointwise classification scores: https://link.springer.com/article/10.1007/s10845-024-02352-z
+
+## Dataset strategy
+
+1. **AI4I 2020 (CC BY 4.0):** first reproducible tabular ingestion and classification benchmark. Explicitly label it synthetic and avoid treating its point-level labels as run-to-failure trajectories.
+2. **NASA C-MAPSS:** separate prognostics experiment using engine identity and cycle order. Do not map its sensor columns into the current generic machine schema without a documented feature mapping.
+3. **Paderborn bearing data (CC BY-NC 4.0):** optional academic-only vibration/current experiment. Do not use for commercial training or redistribution without checking the licence and obtaining permission where required.
+4. **Prospective plant data:** required before any operational claim. Obtain written authorization, sensor metadata, maintenance-event definitions, time synchronization and data-retention terms from the data owner.
+
+Dataset ingestion must record source, licence, version, checksum, feature schema, units, sampling frequency, missingness, label provenance and preprocessing revision.
+
+## Hypotheses and research questions
+
+Primary hypothesis: asset-specific adaptation and organization context can improve maintenance triage over a global model without creating an unacceptable false-alert burden.
+
+- Does asset-specific normalization help on held-out machines?
+- How many healthy observations are needed before personalization is allowed to influence risk?
+- Does organization context improve action prioritization without leaking data between tenants?
+- How robust is performance to missing channels, sensor drift, operating-regime changes and unseen machines?
+- Do explanations and uncertainty indicators help qualified maintainers make better decisions?
+
+## Experimental design and leakage controls
+
+- Split by physical asset or complete run, never by randomly shuffling overlapping windows from the same asset across train and test.
+- Preserve chronological order. Keep a final frozen holdout and do not use it for threshold tuning.
+- Fit scalers, feature selection, imputation and learned baselines on training data only.
+- Report both unseen-asset results and adaptation results; disclose the permitted adaptation window.
+- Compare a transparent rule baseline, global classical ML, asset-adapted ML, sequence DL and context-enriched variants.
+- Tune thresholds on validation data only. Record code revision, data checksum, seeds, model parameters and preprocessing configuration.
+- Evaluate under class imbalance and realistic event prevalence. Do not optimize accuracy alone.
+- Do not use operator feedback as ground truth until it is independently reviewed and label provenance is recorded.
+
+## Required metrics
+
+- Classification: precision, recall, macro-F1, PR-AUC, ROC-AUC (secondary), confusion matrix and per-fault performance.
+- Operational burden: false alerts per asset-hour, alert duration, duplicate-alert rate and missed-failure episodes.
+- Prognostics: lead-time distribution and RUL MAE/RMSE only where valid run-to-failure labels exist.
+- Reliability: Brier score, calibration curve, expected calibration error and abstention/uncertainty coverage.
+- Robustness: performance by machine, operating regime, time period, missing-data pattern and sensor-drift condition.
+- Utility: maintenance decision utility and technician review outcomes, measured prospectively rather than inferred from model scores.
+
+## Architecture direction
+
+- Keep ingestion separate from inference. Normalize source-specific events into a versioned canonical observation schema.
+- Add replayable event storage and idempotent ingestion before introducing live protocols.
+- Prefer read-only OPC UA or broker-based adapters behind a network boundary; never bridge AINUS recommendations to PLC/SCADA write paths.
+- Enforce organization isolation in the persistence layer, not merely in frontend filters or caller-supplied IDs.
+- Version datasets, feature schemas, models and recommendation policies. Keep an audit trail for every prediction and human disposition.
+- Add drift, missingness, latency and model-performance monitoring before any shadow deployment.
+
+## Deployment gates
+
+1. Reproducible benchmark pipeline and tests.
+2. Independent dataset validation with leakage-resistant splits.
+3. Security review, tenant isolation, access control, retention and audit.
+4. Shadow mode on authorized plant data with no operational influence.
+5. Human-reviewed advisory pilot with documented acceptance criteria.
+6. Independent safety, cybersecurity and operational approval before any wider rollout.
+
+AINUS remains advisory. It must not actuate equipment or replace site safety procedures.
 
 ## Limitations
-Generated data is illustrative only. Synthetic labels are not a substitute for real fault labels. A benchmark result does not establish safety, economic benefit or generalization to a factory. Publish measured results with dataset provenance and limitations.
+
+Public benchmarks are useful for reproducibility but do not establish transfer to a real factory. Simulated datasets do not represent every sensor, machine, operating regime or maintenance process. Model confidence and risk scores must not be described as calibrated failure probabilities until calibration has been measured on representative, independently held-out data.
