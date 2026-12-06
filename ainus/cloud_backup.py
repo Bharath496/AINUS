@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 
 def backup_cloud(database_url: str, output_dir: str | Path, keep: int = 14) -> dict:
@@ -29,7 +29,15 @@ def backup_cloud(database_url: str, output_dir: str | Path, keep: int = 14) -> d
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     archive = directory / f"ainus-cloud-{stamp}.dump"
     environment = os.environ.copy()
-    environment["PGDATABASE"] = database_url
+    environment.update({
+        "PGHOST": parsed.hostname,
+        "PGPORT": str(parsed.port or 5432),
+        "PGDATABASE": unquote(parsed.path.lstrip("/")),
+        "PGUSER": unquote(parsed.username or ""),
+        "PGPASSWORD": unquote(parsed.password or ""),
+        "PGSSLMODE": sslmode,
+        "PGCONNECT_TIMEOUT": "10",
+    })
     try:
         subprocess.run(
             [
