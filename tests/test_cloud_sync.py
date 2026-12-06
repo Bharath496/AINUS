@@ -64,3 +64,13 @@ def test_failed_cloud_sync_keeps_events_pending_and_records_error(tmp_path):
     stats = local.cloud_sync_stats()
     assert stats["pending"] == 1
     assert stats["failed"] == 1
+
+
+
+def test_cloud_store_requires_tls_before_attempting_network_connection():
+    import pytest
+
+    from ainus.cloud_storage import PostgresCloudStore
+
+    with pytest.raises(ValueError, match="TLS"):
+        PostgresCloudStore("postgresql://user:password@host.example/db")
