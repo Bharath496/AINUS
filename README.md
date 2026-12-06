@@ -4,65 +4,102 @@ AINUS is a research-oriented platform for asset-aware operational risk intellige
 
 > **Safety boundary:** AINUS is decision support, not a safety controller. It must never control industrial equipment. Predictions are estimates, not guarantees. A qualified person must verify every intervention.
 
-## Current MVP
-- FastAPI service with health, asset, prediction, event-stream and feedback endpoints.
-- Deterministic synthetic sensor simulator.
-- ML baseline: Isolation Forest anomaly scoring and Random Forest fault classification.
-- Per-asset rolling baseline and organization context.
-- Optional PyTorch LSTM autoencoder experiment.
-- Browser dashboard with selectable operator, technician, maintenance-manager and plant-manager views; tests, Docker and CI.
+## Current implementation
 
-The simulator and trained models use **synthetic data only**. They do not demonstrate industrial accuracy and must not be represented as validated failure predictors.
+- FastAPI service and browser dashboard with role-specific operator, technician, maintenance-manager and plant-manager views.
+- Synthetic event stream and ML demo baseline (Isolation Forest + Random Forest).
+- Versioned canonical sensor event schema v1.0 with source, site, asset, timestamps, quality and extensible named measurements.
+- CSV event ingestion with strict validation, row-level error reporting, single-organization batch enforcement and idempotent event IDs.
+- Durable SQLite event storage with migrations, indexes, atomic batch writes and Docker named-volume persistence.
+- Reproducible labelled-data benchmark using asset-held-out splits, a majority-class baseline, Random Forest metrics, dataset checksum and experiment report.
+- Optional PyTorch LSTM autoencoder experiment, tests, Docker and CI.
+
+The simulator and generated benchmark data are **synthetic**. They are software smoke tests, not evidence of industrial model accuracy.
 
 ## Run locally (Python 3.11+)
+
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate
+# Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
 uvicorn ainus.api:app --reload
 ```
-Open http://127.0.0.1:8000 and http://127.0.0.1:8000/docs.
+
+Open http://127.0.0.1:8000 and http://127.0.0.1:8000/docs. The SQLite database is created at `data/ainus.sqlite3`; override it with `AINUS_DATABASE_PATH`.
+
+Run tests and the synthetic benchmark:
 
 ```bash
 pytest
-python -m ainus.ml.train --output artifacts
+python -m ainus.ml.generate_benchmark_data --output data/synthetic_benchmark.csv --seed 42
+python -m ainus.ml.benchmark --csv data/synthetic_benchmark.csv --output artifacts/benchmark --seed 42
 ```
+
 Optional DL experiment: `pip install -e ".[deep-learning]" && python -m ainus.dl.train`.
 
+## Data ingestion
+
+The canonical event contract and strict CSV format are documented in [DATA_FOUNDATION.md](docs/DATA_FOUNDATION.md). Example file: [examples/canonical_sensor_events.csv](examples/canonical_sensor_events.csv).
+
+Import the example into a running local demo:
+
+```bash
+curl --data-binary @examples/canonical_sensor_events.csv \
+  -H "Content-Type: text/csv" \
+  "http://127.0.0.1:8000/api/ingest/csv?filename=canonical_sensor_events.csv"
+```
+
+The importer accepts one organization per batch, validates all rows before writing, commits accepted rows atomically, and treats repeated organization/event IDs as duplicates. The raw-body limit defaults to 10 MiB (`AINUS_MAX_CSV_BYTES`).
+
 ## API
+
 - `GET /api/health`
 - `GET /api/assets`
 - `POST /api/predict`
-- `GET /api/events` (Server-Sent Events)
+- `GET /api/events` — synthetic Server-Sent Events stream
+- `POST /api/events/ingest` — canonical event persistence
+- `POST /api/ingest/csv` — CSV batch ingestion
+- `GET /api/storage/stats`
 - `POST /api/feedback`
 - `GET /api/feedback/summary`
 
-Example `POST /api/predict`:
+Example `POST /api/events/ingest`:
+
 ```json
-{"organization_id":"demo-factory","asset_id":"press-01","temperature":78.2,"vibration":0.62,"pressure":5.1,"current":12.4,"operating_hours":1830}
+{
+  "schema_version": "1.0",
+  "event_id": "evt-0001",
+  "organization_id": "demo-factory",
+  "site_id": "site-a",
+  "asset_id": "motor-01",
+  "source_id": "gateway-01",
+  "source_protocol": "opcua",
+  "observed_at": "2026-01-01T10:00:00Z",
+  "measurements": {
+    "temperature_c": {"value": 68.2, "unit": "Cel", "quality": "good"},
+    "vibration_mm_s": {"value": 0.31, "unit": "mm/s", "quality": "good"}
+  }
+}
 ```
 
-## Personalization model
-1. Organization context: operating priorities and configured maintenance windows.
-2. Asset context: an individual asset's rolling sensor baseline.
-3. Employee context: role-aware recommendations for operator, technician, maintenance manager and plant manager; this is presentation guidance, not an assessment of competence.
-4. Decision context: human-reviewed outcomes are recorded separately and are not silently converted into training labels.
+## Storage and security boundary
 
-Current profiles and feedback are held in process memory. This is a single-process demo, not a secure multi-tenant deployment. Do not submit confidential or real plant data.
+Sensor events are persisted in SQLite, configured by `AINUS_DATABASE_PATH` (default `data/ainus.sqlite3`). Docker Compose uses a named volume. Current rolling asset profiles and feedback remain in process memory. SQLite is a local single-node foundation; it is not the final production multi-tenant database.
 
-## Research objective
-Test whether asset-specific adaptation and organization context improve anomaly triage over a global baseline, especially under limited labels and domain shift. Use machine-separated, time-ordered splits; report precision, recall, PR-AUC, false alerts per asset-hour, warning lead time and calibration. See [research protocol](docs/RESEARCH.md).
+Ingestion endpoints are deliberately enabled only when `AINUS_ENV=demo`, the default local mode. Authentication, authorization, server-side tenant resolution, encrypted production storage, retention/deletion policies and production deployment controls are not implemented. **Do not expose demo ingestion endpoints publicly or submit confidential real-plant data.** See [DATA_FOUNDATION.md](docs/DATA_FOUNDATION.md) and [SECURITY.md](docs/SECURITY.md).
 
-## Documentation
+## Research and documentation
+
 - [Architecture](docs/ARCHITECTURE.md)
+- [Data foundation: schema, CSV, SQLite and benchmark](docs/DATA_FOUNDATION.md)
 - [Research and validation protocol](docs/RESEARCH.md)
 - [Industrial integration boundary](docs/INTEGRATION.md)
 - [Delivery roadmap](docs/ROADMAP.md)
 - [Security and safety](docs/SECURITY.md)
 
-## Roadmap honesty
-The repository contains a runnable research MVP. Real industrial data integrations, authentication, durable tenant isolation, calibrated models, production monitoring and independent industrial validation remain future work. See the roadmap; no future capability is represented as shipped.
+No synthetic benchmark score is presented as industrial performance. Real-data validation, authenticated multi-tenant deployment, production monitoring and independent industrial evaluation remain outstanding.
 
 ## License
+
 MIT. See [LICENSE](LICENSE).
