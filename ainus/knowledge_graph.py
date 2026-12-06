@@ -75,6 +75,10 @@ class KnowledgeGraphStore:
                 (organization_id, entity_type, entity_id, entity_type, entity_id, bounded)).fetchall()
         return [dict(row) for row in rows]
 
+    def count_edges(self) -> int:
+        with self._connection() as db:
+            row = db.execute("SELECT COUNT(*) AS total FROM intelligence_edges").fetchone()
+        return int(row["total"])
     def delete_entity(self, organization_id: str, entity_type: str, entity_id: str) -> int:
         with self._connection() as db:
             cursor = db.execute("""DELETE FROM intelligence_edges WHERE organization_id=? AND
