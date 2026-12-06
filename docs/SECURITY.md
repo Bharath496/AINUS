@@ -16,3 +16,8 @@ The MVP is a local synthetic-data demonstration. It has no authentication, durab
 
 ## Industrial safety boundary
 AINUS must remain advisory. Do not connect model output directly to PLC, SCADA control paths, emergency stops, safety instrumented systems or machine actuators. A qualified operator/engineer must assess and approve maintenance actions under site procedures. Follow applicable industrial safety and cybersecurity requirements before deployment.
+
+
+## Ingestion default
+
+Unauthenticated canonical-event and CSV ingestion endpoints are disabled unless `AINUS_ENV=demo` is explicitly set. The application default is `production` (fail closed). Docker Compose opts into demo mode for local evaluation only. Do not set demo mode on a public deployment.
