@@ -156,3 +156,18 @@ def test_ingestion_is_disabled_by_default_outside_demo(tmp_path, monkeypatch):
         )
     assert event_response.status_code == 503
     assert csv_response.status_code == 503
+
+
+def test_event_rows_and_import_audit_commit_as_one_transaction(tmp_path):
+    store = EventStore(tmp_path / "atomic.sqlite3")
+    first_event = CanonicalSensorEvent(
+        event_id="atomic-1", organization_id="org-a", site_id="site-a",
+        asset_id="asset-a", source_id="source-a",
+        observed_at="2026-01-01T00:00:00Z",
+        measurements={"temperature_c": {"value": 50, "unit": "Cel"}},
+    )
+    second_event = first_event.model_copy(update={"event_id": "atomic-2"})
+    store.persist_import_batch([first_event], "batch-one", "org-a", "first.csv", 1, 0)
+    with pytest.raises(Exception):
+        store.persist_import_batch([second_event], "batch-one", "org-a", "second.csv", 1, 0)
+    assert store.count_events("org-a") == 1
