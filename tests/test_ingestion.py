@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ainus.api import app
+from ainus.config import Settings
 from ainus.event_schema import CanonicalSensorEvent
 from ainus.ingestion import import_csv_text
 from ainus.storage import EventStore
@@ -80,6 +81,7 @@ def test_csv_rejects_mixed_organizations_before_writing(tmp_path):
 
 
 def test_csv_api_imports_and_reports_duplicates(tmp_path, monkeypatch):
+    monkeypatch.setattr("ainus.api.settings", Settings(environment="demo", database_path=str(tmp_path / "api.sqlite3")))
     monkeypatch.setattr("ainus.api.event_store", EventStore(tmp_path / "api.sqlite3"))
     with TestClient(app) as client:
         payload = csv_text()
@@ -112,6 +114,7 @@ def test_missing_measurement_is_explicit_and_never_mapped_as_a_feature():
 
 
 def test_canonical_event_api_persists_and_deduplicates(tmp_path, monkeypatch):
+    monkeypatch.setattr("ainus.api.settings", Settings(environment="demo", database_path=str(tmp_path / "direct.sqlite3")))
     monkeypatch.setattr("ainus.api.event_store", EventStore(tmp_path / "direct.sqlite3"))
     payload = {
         "event_id": "direct-event-1",
@@ -131,3 +134,25 @@ def test_canonical_event_api_persists_and_deduplicates(tmp_path, monkeypatch):
     assert first.status_code == 200
     assert first.json()["accepted"] is True
     assert second.json()["duplicate"] is True
+
+
+def test_ingestion_is_disabled_by_default_outside_demo(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "ainus.api.settings",
+        Settings(environment="production", database_path=str(tmp_path / "production.sqlite3")),
+    )
+    with TestClient(app) as client:
+        event_response = client.post("/api/events/ingest", json={
+            "organization_id": "org-a",
+            "site_id": "site-a",
+            "asset_id": "asset-a",
+            "source_id": "source-a",
+            "observed_at": "2026-01-01T00:00:00Z",
+            "measurements": {"temperature_c": {"value": 50, "unit": "Cel"}},
+        })
+        csv_response = client.post(
+            "/api/ingest/csv",
+            content="event_id,organization_id,site_id,asset_id,source_id,observed_at,measurements_json",
+        )
+    assert event_response.status_code == 503
+    assert csv_response.status_code == 503
