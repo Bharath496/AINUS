@@ -68,7 +68,8 @@ AINUS is developed in eight gated stages. A stage is complete only when implemen
 - [x] Add deterministic learner/subject group-holdout split utility and baseline classification metrics
 - [x] Add reproducible Random Forest baseline evaluators (learner/subject group holdout and hydraulic chronological holdout) with source SHA-256 manifest output
 - [ ] Download, checksum and ingest authorized real dataset files; record actual source versions and checksums
-- [ ] Entity/group and temporal holdout evaluation
+- [x] Implement learner/subject group-disjoint and hydraulic chronological holdout evaluation protocols
+- [ ] Execute on checksum-recorded original dataset downloads; assess class coverage, repeated-seed stability and subgroup performance
 - [ ] Calibration, confidence intervals, subgroup and domain-shift analysis
 - [ ] Reproducibility, independent review and partner pilot acceptance
 
