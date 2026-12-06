@@ -82,3 +82,11 @@ def test_oidc_middleware_rejects_cross_tenant_query_and_missing_bearer(monkeypat
               "policy_version": "v1", "granted": True, "recorded_by": "user-123"},
     )
     assert body_mismatch.status_code == 403
+    role_denied = client.post(
+        "/api/intelligence/graph/edges",
+        headers={"Authorization": "Bearer valid-test-token"},
+        json={"organization_id": "org-allowed", "source_type": "individual",
+              "source_id": "person-1", "relation": "owns",
+              "target_type": "asset", "target_id": "asset-1"},
+    )
+    assert role_denied.status_code == 403
