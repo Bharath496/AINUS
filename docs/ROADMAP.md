@@ -8,7 +8,8 @@ AINUS is developed in eight gated stages. A stage is complete only when implemen
 - [x] Human-review requirement and uncertainty notices
 - [x] Persistent human feedback separated from ground-truth labels
 - [x] Feedback-aware review signals; no automatic model retraining
-- [ ] Persisted recommendation lineage, versioning and outcome evaluation
+- [x] Persisted recommendation lineage with idempotency and engine versions
+- [ ] Outcome evaluation and recommendation policy analytics
 - [ ] Role/consent-aware recommendation policies
 
 ## 2. Early-risk prediction pipeline
