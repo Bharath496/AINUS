@@ -51,7 +51,8 @@ AINUS is developed in eight gated stages. A stage is complete only when implemen
 - [x] Versioned purpose-specific consent receipts and withdrawal; personal/learner observation writes require current consent
 - [x] OIDC JWT signature, issuer, audience, expiry and subject verification
 - [x] Verified organization claim matched against request query/body tenant IDs
-- [ ] Role-to-permission mapping and resource-level authorization
+- [x] Route-level role gates for platform_admin, org_admin, operator, technician, educator and guardian
+- [ ] Resource-level ownership, learner-self access and per-record authorization
 - [ ] Browser login/session integration and tenant identity from verified claims throughout persistence
 - [ ] RBAC, consent receipts, purpose limitation and audit trail
 - [ ] Cloud deletion propagation, retention and backup lifecycle
