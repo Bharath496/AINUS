@@ -17,7 +17,8 @@ def sync_once(local_store, cloud_store, batch_size: int = 500) -> dict:
             "events_read": 0, "events_uploaded": 0, "events_already_present": 0,
             "inferences_read": 0, "inferences_uploaded": 0,
             "inferences_already_present": 0, "pending_events": 0,
-            "pending_inferences": 0,
+            "pending_inferences": 0, "read": 0, "uploaded": 0,
+            "already_present": 0,
         }
 
     event_ids = [item["local_id"] for item in pending_events]
@@ -49,6 +50,9 @@ def sync_once(local_store, cloud_store, batch_size: int = 500) -> dict:
         "inferences_already_present": len(pending_inferences) - inferences_uploaded,
         "pending_events": local_store.cloud_sync_stats()["pending"],
         "pending_inferences": local_store.cloud_inference_sync_stats()["pending"],
+        "read": len(pending_events),
+        "uploaded": events_uploaded,
+        "already_present": len(pending_events) - events_uploaded,
     }
 
 
