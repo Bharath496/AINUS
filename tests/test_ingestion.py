@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ainus.api import app
+from ainus import auth
 from ainus.config import Settings
 from ainus.event_schema import CanonicalSensorEvent
 from ainus.ingestion import import_csv_text
@@ -81,7 +82,9 @@ def test_csv_rejects_mixed_organizations_before_writing(tmp_path):
 
 
 def test_csv_api_imports_and_reports_duplicates(tmp_path, monkeypatch):
-    monkeypatch.setattr("ainus.api.settings", Settings(environment="demo", database_path=str(tmp_path / "api.sqlite3")))
+    demo_settings = Settings(environment="demo", database_path=str(tmp_path / "api.sqlite3"))
+    monkeypatch.setattr("ainus.api.settings", demo_settings)
+    monkeypatch.setattr(auth, "settings", demo_settings)
     monkeypatch.setattr("ainus.api.event_store", EventStore(tmp_path / "api.sqlite3"))
     with TestClient(app) as client:
         payload = csv_text()
@@ -114,7 +117,9 @@ def test_missing_measurement_is_explicit_and_never_mapped_as_a_feature():
 
 
 def test_canonical_event_api_persists_and_deduplicates(tmp_path, monkeypatch):
-    monkeypatch.setattr("ainus.api.settings", Settings(environment="demo", database_path=str(tmp_path / "direct.sqlite3")))
+    demo_settings = Settings(environment="demo", database_path=str(tmp_path / "direct.sqlite3"))
+    monkeypatch.setattr("ainus.api.settings", demo_settings)
+    monkeypatch.setattr(auth, "settings", demo_settings)
     monkeypatch.setattr("ainus.api.event_store", EventStore(tmp_path / "direct.sqlite3"))
     payload = {
         "event_id": "direct-event-1",
@@ -137,10 +142,9 @@ def test_canonical_event_api_persists_and_deduplicates(tmp_path, monkeypatch):
 
 
 def test_ingestion_is_disabled_by_default_outside_demo(tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "ainus.api.settings",
-        Settings(environment="production", database_path=str(tmp_path / "production.sqlite3")),
-    )
+    production_settings = Settings(environment="production", database_path=str(tmp_path / "production.sqlite3"))
+    monkeypatch.setattr("ainus.api.settings", production_settings)
+    monkeypatch.setattr(auth, "settings", production_settings)
     with TestClient(app) as client:
         event_response = client.post("/api/events/ingest", json={
             "organization_id": "org-a",
@@ -154,8 +158,8 @@ def test_ingestion_is_disabled_by_default_outside_demo(tmp_path, monkeypatch):
             "/api/ingest/csv",
             content="event_id,organization_id,site_id,asset_id,source_id,observed_at,measurements_json",
         )
-    assert event_response.status_code == 503
-    assert csv_response.status_code == 503
+    assert event_response.status_code == 401
+    assert csv_response.status_code == 401
 
 
 def test_event_rows_and_import_audit_commit_as_one_transaction(tmp_path):
