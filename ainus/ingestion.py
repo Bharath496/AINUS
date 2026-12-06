@@ -14,6 +14,7 @@ REQUIRED_COLUMNS = {
     "event_id", "organization_id", "site_id", "asset_id", "source_id",
     "observed_at", "measurements_json",
 }
+OPTIONAL_COLUMNS = {"source_protocol", "source_event_id", "sequence_number", "quality"}
 
 
 def import_csv_text(text: str, store: EventStore, source_name: str = "upload.csv") -> dict:
@@ -22,8 +23,11 @@ def import_csv_text(text: str, store: EventStore, source_name: str = "upload.csv
     reader = csv.DictReader(io.StringIO(text))
     headers = set(reader.fieldnames or [])
     missing = sorted(REQUIRED_COLUMNS - headers)
+    unexpected = sorted(headers - REQUIRED_COLUMNS - OPTIONAL_COLUMNS)
     if missing:
         raise ValueError(f"Missing required CSV columns: {', '.join(missing)}")
+    if unexpected:
+        raise ValueError(f"Unexpected CSV columns: {', '.join(unexpected)}")
 
     batch_id = str(uuid4())
     accepted = duplicates = rejected = total = 0
@@ -62,6 +66,8 @@ def import_csv_text(text: str, store: EventStore, source_name: str = "upload.csv
             rejected += 1
             errors.append({"line": line_number, "error": str(error)[:500]})
 
+    if total == 0:
+        raise ValueError("CSV contains a header but no data rows")
     if len(organization_ids) > 1:
         raise ValueError("A CSV import must contain events for exactly one organization")
     organization_id = next(iter(organization_ids)) if organization_ids else "unknown"
