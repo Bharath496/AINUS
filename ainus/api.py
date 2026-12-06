@@ -90,7 +90,7 @@ async def events(user_role: UserRole = "operator"):
                     "observation": observation.model_dump(),
                     "prediction": result,
                 }
-                yield f"data: {json.dumps(payload)}\\n\\n"
+                yield f"data: {json.dumps(payload)}\n\n"
                 tick += 1
             await asyncio.sleep(2)
 
