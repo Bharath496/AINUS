@@ -96,6 +96,10 @@ def create_or_update_profile(item: EntityProfileInput):
 @router.get("/profiles/{entity_type}/{entity_id}")
 def get_profile(entity_type: str, entity_id: str, organization_id: str):
     _require_demo()
+    if entity_type in {"individual", "learner"}:
+        purpose = "personalization" if entity_type == "individual" else "learning_analytics"
+        if not consent_store.is_granted(organization_id, entity_type, entity_id, purpose):
+            raise HTTPException(status_code=403, detail=f"Current consent is required for purpose: {purpose}.")
     result = store.get_profile(organization_id, entity_type, entity_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Intelligence profile not found.")
@@ -169,6 +173,10 @@ class LearningPathRequest(BaseModel):
 @router.post("/learning/path")
 def adaptive_learning_path(item: LearningPathRequest):
     _require_demo()
+    _require_learning_consent(
+        LearningAttempt(organization_id=item.organization_id, learner_id=item.learner_id,
+                       skill_id="path-access", correct=False)
+    )
     mastery = store.learner_mastery(item.organization_id, item.learner_id)
     try:
         return build_learning_path(
