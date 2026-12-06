@@ -79,6 +79,16 @@ def _require_entity(item_org: str, entity_type: str, entity_id: str, *roles: str
                           database_path=settings.database_path, allow_roles=tuple(roles))
 
 
+def _record_domain_audit(action: str, organization_id: str, resource: str) -> None:
+    identity = require_api_access()
+    audit_store.record(
+        action=action, resource=resource, outcome="success", status_code=200,
+        organization_id=organization_id,
+        actor_subject=identity.subject if identity else None,
+        actor_roles=identity.roles if identity else (),
+    )
+
+
 @router.get("/audit/events")
 def audit_events(limit: int = 100):
     identity = require_api_access(("org_admin", "platform_admin"))
@@ -133,7 +143,10 @@ def record_observation(item: BehaviourObservation):
 def record_learning_attempt(item: LearningAttempt):
     _require_demo("org_admin", "platform_admin", "educator")
     _require_learning_consent(item)
-    return store.record_learning_attempt(item)
+    result = store.record_learning_attempt(item)
+    _record_domain_audit("LEARNING_ATTEMPT", item.organization_id,
+                         f"learner/{item.learner_id}/skill/{item.skill_id}")
+    return result
 
 
 @router.post("/assess")
@@ -193,11 +206,15 @@ def adaptive_learning_path(item: LearningPathRequest):
         LearningAttempt(organization_id=item.organization_id, learner_id=item.learner_id,
                        skill_id="path-access", correct=False)
     )
+    _require_entity(item.organization_id, "learner", item.learner_id, "educator")
     mastery = store.learner_mastery(item.organization_id, item.learner_id)
     try:
-        return build_learning_path(
+        result = build_learning_path(
             item.curriculum, mastery, target_skill=item.target_skill
         )
+        _record_domain_audit("LEARNING_PATH", item.organization_id,
+                             f"learner/{item.learner_id}")
+        return result
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
@@ -205,7 +222,10 @@ def adaptive_learning_path(item: LearningPathRequest):
 @router.post("/feedback")
 def record_recommendation_feedback(item: RecommendationFeedbackInput):
     _require_demo("org_admin", "platform_admin", "operator", "technician", "educator")
-    return feedback_store.record(item.model_dump())
+    result = feedback_store.record(item.model_dump())
+    _record_domain_audit("FEEDBACK", item.organization_id,
+                         f"{item.entity_type}/{item.entity_id}/{item.recommendation_code}")
+    return result
 
 
 @router.get("/feedback/summary/{entity_type}/{entity_id}")
@@ -217,7 +237,9 @@ def recommendation_feedback_summary(entity_type: str, entity_id: str, organizati
 @router.get("/privacy/export/{entity_type}/{entity_id}")
 def export_entity_data(entity_type: str, entity_id: str, organization_id: str):
     _require_entity(organization_id, entity_type, entity_id)
-    return {**store.export_entity(organization_id, entity_type, entity_id), "feedback": feedback_store.export_entity(organization_id, entity_type, entity_id), "relationships": graph_store.neighborhood(organization_id, entity_type, entity_id), "recommendation_history": recommendation_store.list_runs(organization_id, entity_type, entity_id)}
+    result = {**store.export_entity(organization_id, entity_type, entity_id), "feedback": feedback_store.export_entity(organization_id, entity_type, entity_id), "relationships": graph_store.neighborhood(organization_id, entity_type, entity_id), "recommendation_history": recommendation_store.list_runs(organization_id, entity_type, entity_id)}
+    _record_domain_audit("PRIVACY_EXPORT", organization_id, f"{entity_type}/{entity_id}")
+    return result
 
 
 @router.delete("/privacy/entity/{entity_type}/{entity_id}")
@@ -228,6 +250,7 @@ def delete_entity_data(entity_type: str, entity_id: str, organization_id: str):
     removed_edges = graph_store.delete_entity(organization_id, entity_type, entity_id)
     removed_recommendations = recommendation_store.delete_entity(organization_id, entity_type, entity_id)
     removed = store.delete_entity(organization_id, entity_type, entity_id)
+    _record_domain_audit("PRIVACY_DELETE", organization_id, f"{entity_type}/{entity_id}")
     return {**removed, "deleted_feedback_records": removed_feedback, "deleted_consent_receipts": removed_consent, "deleted_relationships": removed_edges, "deleted_recommendation_runs": removed_recommendations,
             "notice": "Deletion is limited to this local intelligence store; verify cloud replicas and backups separately."}
 
@@ -239,7 +262,11 @@ def record_consent(item: ConsentReceiptInput):
     payload = item.model_dump()
     if identity is not None:
         payload["recorded_by"] = identity.subject
-    return consent_store.record(payload)
+    result = consent_store.record(payload)
+    _record_domain_audit("CONSENT_GRANT" if item.granted else "CONSENT_WITHDRAW",
+                         item.organization_id,
+                         f"{item.entity_type}/{item.entity_id}/{item.purpose}")
+    return result
 
 
 @router.get("/consent/{entity_type}/{entity_id}")
