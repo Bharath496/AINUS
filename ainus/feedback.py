@@ -1,6 +1,7 @@
 """Persistent human feedback; feedback is never silently converted into labels."""
 from __future__ import annotations
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -9,7 +10,7 @@ class FeedbackStore:
     def __init__(self, database_path: str | Path):
         self.path = Path(database_path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS recommendation_feedback (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, organization_id TEXT NOT NULL,
                 entity_type TEXT NOT NULL, entity_id TEXT NOT NULL,
@@ -25,9 +26,21 @@ class FeedbackStore:
         db.execute("PRAGMA busy_timeout=30000")
         return db
 
+    @contextmanager
+    def _connection(self):
+        db = self._connect()
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
     def record(self, item: dict) -> dict:
         now = datetime.now(timezone.utc).isoformat()
-        with self._connect() as db:
+        with self._connection() as db:
             cursor = db.execute("""INSERT INTO recommendation_feedback
                 (organization_id, entity_type, entity_id, recommendation_code, outcome, reviewer_id, notes, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
@@ -37,7 +50,7 @@ class FeedbackStore:
             return {"feedback_id": cursor.lastrowid, "created_at": now, "used_as_training_label": False}
 
     def summary(self, organization_id: str, entity_type: str, entity_id: str) -> dict:
-        with self._connect() as db:
+        with self._connection() as db:
             rows = db.execute("""SELECT outcome, COUNT(*) AS total FROM recommendation_feedback
                 WHERE organization_id=? AND entity_type=? AND entity_id=? GROUP BY outcome""",
                 (organization_id, entity_type, entity_id)).fetchall()
@@ -46,7 +59,7 @@ class FeedbackStore:
                 "not_applicable": counts.get("not_applicable", 0), "feedback_is_not_ground_truth": True}
 
     def delete_entity(self, organization_id: str, entity_type: str, entity_id: str) -> int:
-        with self._connect() as db:
+        with self._connection() as db:
             cursor = db.execute("""DELETE FROM recommendation_feedback
                 WHERE organization_id=? AND entity_type=? AND entity_id=?""",
                 (organization_id, entity_type, entity_id))
