@@ -83,7 +83,7 @@ Set `AINUS_CLOUD_DATABASE_URL` to the pooled Neon connection string with `sslmod
 
 Run `python -m ainus.backup --output-dir backups/local --keep 14` for a consistent local SQLite snapshot with an integrity check and SHA-256 manifest. Run `python -m ainus.cloud_backup --output-dir backups/cloud --keep 14` for a verified custom-format `pg_dump` of the cloud database; this requires PostgreSQL client tools and the direct (non-pooler) Neon connection string. These are manual commands that can be scheduled with the host operating system. Keep copies on a second independent device or storage service and test restoration. A local backup stored only on the same computer does not protect against loss of that computer.
 
-The cloud replica contains canonical events and model-versioned inference results. Import-batch audit metadata, feedback, user profiles and model artifacts are not replicated yet. This is an explicit scope boundary.
+The cloud replica contains canonical events and model-versioned inference results. Import-batch audit metadata, locally persisted feedback, user profiles and model artifacts are not replicated yet. This is an explicit scope boundary.
 
 ## 5. Reproducible benchmark
 
@@ -112,7 +112,7 @@ Synthetic smoke-test scores are only a software test. They are not industrial ev
 ## 7. Current limitations
 
 - SQLite is single-node local persistence, not multi-tenant production storage.
-- The PostgreSQL replica stores canonical sensor events and model-versioned inference history; CSV import-batch audit metadata, feedback, profiles and model artifacts are not replicated.
+- The PostgreSQL replica stores canonical sensor events and model-versioned inference history; CSV import-batch audit metadata, locally persisted feedback, profiles and model artifacts are not replicated.
 - Cloud sync is a manually scheduled command, not a continuously running daemon.
 - Neon Free does not provide a production backup SLA; separate backup scheduling and restore drills remain operational responsibilities.
 - API ingestion is demo-mode only and has no authentication or authorization.
