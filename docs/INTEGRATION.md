@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document defines how future industrial sources can feed AINUS without coupling protocol-specific code to prediction logic. No field connector is implemented by this document. The current application still uses a synthetic simulator.
+This document defines how future industrial sources can feed AINUS without coupling protocol-specific code to prediction logic. The current application still uses a synthetic simulator for its dashboard stream. A separately runnable MQTT subscriber is implemented for controlled demo integration; no live industrial broker or plant has been connected or validated.
 
 ## Target flow
 
@@ -47,6 +47,10 @@ Reference: https://reference.opcfoundation.org/specs/OPC-10000-1/4/
 Use MQTT when a site already operates a broker or edge gateway. Require TLS, per-client credentials or certificates, topic ACLs, message-size limits, bounded queues, QoS selected to the use case, and explicit retention/expiry behavior. MQTT is a transport, not a data model or authorization system by itself.
 
 Reference: https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html
+
+AINUS includes `ainus/mqtt_ingest.py`, an optional Paho MQTT subscriber. It accepts only TLS `mqtts://` brokers, requires a username/password and stable client ID, subscribes to the fixed canonical topic shape `ainus/v1/organizations/{org}/sites/{site}/assets/{asset}/events` at QoS 1, limits payload size, and verifies that topic identity matches the canonical event body. It uses manual acknowledgements: a valid event is acknowledged only after its local SQLite transaction commits. Repeated deliveries are harmless because event IDs are unique per organization. Invalid messages are recorded in a local dead-letter audit table by topic, checksum, byte size and error (not raw payload), then acknowledged; if the audit write fails, the message remains unacknowledged.
+
+Install `pip install -e ".[mqtt]"`, set `AINUS_ENV=demo`, and provide `AINUS_MQTT_BROKER_URL=mqtts://broker.example:8883`, `AINUS_MQTT_USERNAME`, `AINUS_MQTT_PASSWORD`, and a unique `AINUS_MQTT_CLIENT_ID`. Optional custom CA: `AINUS_MQTT_CA_FILE`. Run `python -m ainus.mqtt_ingest`. The connector has unit tests with a fake local store; live broker authentication, reconnect behavior, broker ACLs and plant network controls remain unverified. Do not connect to a production OT network until those controls are approved.
 
 ### Sparkplug B
 
