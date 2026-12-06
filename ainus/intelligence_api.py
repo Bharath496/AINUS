@@ -66,6 +66,7 @@ def intelligence_summary():
                     "adaptive_learning", "personalized_anomaly_detection"],
         "entity_types": ["individual", "learner", "asset", "organization"],
         "mode": "experimental_demo",
+        "relationship_edges": graph_store.count_edges(),
     }
 
 
