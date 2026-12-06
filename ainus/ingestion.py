@@ -21,7 +21,12 @@ def import_csv_text(text: str, store: EventStore, source_name: str = "upload.csv
     if not text.strip():
         raise ValueError("CSV file is empty")
     reader = csv.DictReader(io.StringIO(text))
-    headers = set(reader.fieldnames or [])
+    fieldnames = reader.fieldnames or []
+    if any(not name or not name.strip() for name in fieldnames):
+        raise ValueError("CSV column names must not be blank")
+    if len(fieldnames) != len(set(fieldnames)):
+        raise ValueError("CSV contains duplicate column names")
+    headers = set(fieldnames)
     missing = sorted(REQUIRED_COLUMNS - headers)
     unexpected = sorted(headers - REQUIRED_COLUMNS - OPTIONAL_COLUMNS)
     if missing:
@@ -45,7 +50,10 @@ def import_csv_text(text: str, store: EventStore, source_name: str = "upload.csv
                 name: SensorMeasurement.model_validate(value)
                 for name, value in measurements_raw.items()
             }
-            observed_at = datetime.fromisoformat(row["observed_at"].replace("Z", "+00:00"))
+            timestamp_text = row.get("observed_at")
+            if not timestamp_text:
+                raise ValueError("observed_at is required")
+            observed_at = datetime.fromisoformat(timestamp_text.replace("Z", "+00:00"))
             event = CanonicalSensorEvent(
                 event_id=row["event_id"],
                 organization_id=row["organization_id"],
