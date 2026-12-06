@@ -64,6 +64,7 @@ AINUS is developed in eight gated stages. A stage is complete only when implemen
 - [x] Candidate CC BY 4.0 activity and learning-analytics datasets catalogued with license cautions
 - [x] Add source-specific OULAD and HARTH CSV adapters, schema validation and SHA-256 utilities (raw files remain user-provided)
 - [x] Add deterministic learner/subject group-holdout split utility and baseline classification metrics
+- [x] Add reproducible Random Forest baseline evaluator and CLI with source SHA-256 manifest output
 - [ ] Download, checksum and ingest authorized real dataset files; record actual source versions and checksums
 - [ ] Entity/group and temporal holdout evaluation
 - [ ] Calibration, confidence intervals, subgroup and domain-shift analysis
