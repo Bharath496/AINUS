@@ -187,6 +187,11 @@ class IntelligenceStore:
             deviations = [abs(x - center) for x in history]
             mad = median(deviations)
             scale = 1.4826 * mad
+            if scale < 1e-9 and max(history) > min(history):
+                # MAD can be zero for quantized or alternating signals; use
+                # a robust range fallback rather than misclassifying variation
+                # as a perfectly constant baseline.
+                scale = (max(history) - min(history)) / 1.349
             if scale < 1e-9:
                 scores[name] = {
                     "status": "constant_baseline",
