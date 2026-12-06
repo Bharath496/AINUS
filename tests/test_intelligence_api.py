@@ -1,6 +1,8 @@
 from fastapi.testclient import TestClient
 
 from ainus.api import app
+from ainus import auth
+from types import SimpleNamespace
 from ainus import intelligence_api
 from ainus.consent import ConsentStore
 from ainus.feedback import FeedbackStore
@@ -8,6 +10,7 @@ from ainus.intelligence import IntelligenceStore
 
 
 def test_personal_assessment_requires_consent_and_returns_explainable_outputs(tmp_path, monkeypatch):
+    monkeypatch.setattr(auth, "settings", SimpleNamespace(environment="demo"))
     monkeypatch.setattr(intelligence_api, "_require_demo", lambda: None)
     monkeypatch.setattr(intelligence_api, "store", IntelligenceStore(tmp_path / "intel.sqlite3"))
     monkeypatch.setattr(intelligence_api, "consent_store", ConsentStore(tmp_path / "intel.sqlite3"))
