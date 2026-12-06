@@ -1,6 +1,5 @@
 """TLS-only MQTT subscriber that persists canonical events before ACK."""
 import argparse
-import json
 import logging
 import os
 from urllib.parse import urlsplit
