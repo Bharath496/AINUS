@@ -252,7 +252,10 @@ def export_entity_data(entity_type: str, entity_id: str, organization_id: str):
 
 @router.delete("/privacy/entity/{entity_type}/{entity_id}")
 def delete_entity_data(entity_type: str, entity_id: str, organization_id: str):
-    _require_entity(organization_id, entity_type, entity_id)
+    if entity_type == "asset":
+        _require_demo("org_admin", "platform_admin")
+    else:
+        _require_entity(organization_id, entity_type, entity_id)
     removed_feedback = feedback_store.delete_entity(organization_id, entity_type, entity_id)
     removed_consent = consent_store.delete_entity(organization_id, entity_type, entity_id)
     removed_edges = graph_store.delete_entity(organization_id, entity_type, entity_id)
