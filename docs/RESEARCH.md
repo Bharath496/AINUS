@@ -41,6 +41,17 @@ These are candidate validation datasets, not datasets already downloaded or inte
 - **UCI Student Performance (CC BY 4.0):** small tabular academic dataset suitable for a simple baseline only; it does not contain detailed interaction sequences and must not be presented as adaptive knowledge tracing. https://archive.ics.uci.edu/dataset/320/student-performance
 - **ASSISTments datasets:** useful for knowledge tracing, but follow the dataset-specific access agreement and privacy terms. FoundationalASSIST is gated and CC BY-NC 4.0 with responsible-use conditions; do not use it for commercial training or redistribute it without permission. https://www.etrialstestbed.org/data-sets/publicly-available-data-sets and https://huggingface.co/datasets/ASSISTments/FoundationalASSIST
 
+
+### Implemented adapter baseline (not yet a validated model result)
+
+- `ainus.dataset_validation.load_oulad_examples` reads the official `studentInfo.csv` and `studentVle.csv` tables, aggregates VLE clicks only through a configured course-day cutoff, maps Fail/Withdrawn versus Pass/Distinction, and excludes unknown outcomes. Demographic columns are intentionally not included in model features.
+- `ainus.dataset_validation.iter_harth_rows` streams subject-labelled rows from the official per-subject HARTH CSV files and validates the timestamp, six accelerometer axes and activity label.
+- `group_holdout_split` makes deterministic, group-disjoint partitions (learner ID for OULAD; subject ID for HARTH). This is a split utility, not evidence that a trained model generalizes.
+- `binary_classification_metrics` reports confusion matrix, accuracy, balanced accuracy, precision, recall, F1 and Brier score. Brier score is a calibration metric only if the supplied scores are calibrated probabilities.
+- `sha256_file` computes source-file checksums. Raw datasets are user-downloaded and must remain outside Git.
+
+Official source metadata: HARTH is 22 participants with two 50 Hz accelerometers and CC BY 4.0 (https://archive.ics.uci.edu/dataset/779/harth). OULAD contains linked course, learner, assessment and VLE tables, with more than 30,000 learners and CC BY 4.0 (https://archive.ics.uci.edu/dataset/349/open+university+learning+analytics+dataset). The Open University documents the relational table structure (https://doi.org/10.1038/sdata.2017.171). Dataset metadata and licensing do not substitute for checksum-recorded downloads and empirical evaluation.
+
 ### Validation rules
 - Keep subjects, learners, assets and full operating runs disjoint across train/validation/test where relevant. Avoid random row splits that leak identity or temporal context.
 - Use chronological prediction cutoffs for early-risk tasks and report lead time, calibration, false-alert burden and abstention.
