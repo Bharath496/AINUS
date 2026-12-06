@@ -31,6 +31,8 @@ def backup_cloud(database_url: str, output_dir: str | Path, keep: int = 14) -> d
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     archive = directory / f"ainus-cloud-{stamp}.dump"
     environment = os.environ.copy()
+    environment.pop("AINUS_CLOUD_DATABASE_URL", None)
+    environment.pop("AINUS_CLOUD_BACKUP_DATABASE_URL", None)
     environment.update({
         "PGHOST": parsed.hostname,
         "PGPORT": str(parsed.port or 5432),
