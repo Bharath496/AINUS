@@ -39,6 +39,8 @@ REQUIRED = {
 
 
 def _extract_features(row: dict) -> tuple[dict[str, float], dict[str, str]] | None:
+    if row.get("quality", "good") != "good":
+        return None
     raw = json.loads(row["measurements_json"])
     if not isinstance(raw, dict):
         raise ValueError("measurements_json must be a JSON object")
