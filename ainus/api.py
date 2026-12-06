@@ -66,6 +66,8 @@ def health():
         "ingestion_enabled": settings.environment == "demo",
         "cloud_storage_configured": bool(settings.cloud_database_url),
         "cloud_sync": event_store.cloud_sync_stats(),
+        "cloud_inference_sync": event_store.cloud_inference_sync_stats(),
+        "cloud_inference_sync": event_store.cloud_inference_sync_stats(),
         "mqtt_rejection_count": event_store.count_mqtt_rejections(),
     }
 
