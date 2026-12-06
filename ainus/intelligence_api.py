@@ -9,6 +9,7 @@ from .learning import build_learning_path
 from .feedback import FeedbackStore
 from .consent import ConsentStore
 from .knowledge_graph import GraphEdgeInput, KnowledgeGraphStore
+from .recommendation_store import RecommendationStore
 from .intelligence import (
     BehaviourObservation, EntityProfileInput, IntelligenceStore, LearningAttempt,
 )
@@ -18,6 +19,7 @@ store = IntelligenceStore(settings.database_path)
 feedback_store = FeedbackStore(settings.database_path)
 consent_store = ConsentStore(settings.database_path)
 graph_store = KnowledgeGraphStore(settings.database_path)
+recommendation_store = RecommendationStore(settings.database_path)
 
 
 class ConsentReceiptInput(BaseModel):
@@ -138,10 +140,20 @@ def assess_entity(item: BehaviourObservation):
             )["not_helpful"],
         },
     )
+    lineage = recommendation_store.save(
+        item.organization_id, item.entity_type, item.entity_id, item.domain,
+        item.observation_id, recommendations["engine_version"],
+        {"early_risk": risk, "recommendation_engine": recommendations},
+    )
     return {
         "observation": observation,
         "early_risk": risk,
         "recommendation_engine": recommendations,
+        "recommendation_lineage": {
+            "recommendation_run_id": lineage["recommendation_run_id"],
+            "engine_version": recommendations["engine_version"],
+            "duplicate": lineage["duplicate"],
+        },
         "human_review_required": True,
     }
 
@@ -181,7 +193,7 @@ def recommendation_feedback_summary(entity_type: str, entity_id: str, organizati
 @router.get("/privacy/export/{entity_type}/{entity_id}")
 def export_entity_data(entity_type: str, entity_id: str, organization_id: str):
     _require_demo()
-    return {**store.export_entity(organization_id, entity_type, entity_id), "feedback": feedback_store.export_entity(organization_id, entity_type, entity_id), "relationships": graph_store.neighborhood(organization_id, entity_type, entity_id)}
+    return {**store.export_entity(organization_id, entity_type, entity_id), "feedback": feedback_store.export_entity(organization_id, entity_type, entity_id), "relationships": graph_store.neighborhood(organization_id, entity_type, entity_id), "recommendation_history": recommendation_store.list_runs(organization_id, entity_type, entity_id)}
 
 
 @router.delete("/privacy/entity/{entity_type}/{entity_id}")
@@ -190,8 +202,9 @@ def delete_entity_data(entity_type: str, entity_id: str, organization_id: str):
     removed_feedback = feedback_store.delete_entity(organization_id, entity_type, entity_id)
     removed_consent = consent_store.delete_entity(organization_id, entity_type, entity_id)
     removed_edges = graph_store.delete_entity(organization_id, entity_type, entity_id)
+    removed_recommendations = recommendation_store.delete_entity(organization_id, entity_type, entity_id)
     removed = store.delete_entity(organization_id, entity_type, entity_id)
-    return {**removed, "deleted_feedback_records": removed_feedback, "deleted_consent_receipts": removed_consent, "deleted_relationships": removed_edges,
+    return {**removed, "deleted_feedback_records": removed_feedback, "deleted_consent_receipts": removed_consent, "deleted_relationships": removed_edges, "deleted_recommendation_runs": removed_recommendations,
             "notice": "Deletion is limited to this local intelligence store; verify cloud replicas and backups separately."}
 
 @router.post("/consent")
@@ -222,3 +235,8 @@ def entity_neighborhood(entity_type: str, entity_id: str, organization_id: str, 
     return {"organization_id": organization_id, "entity_type": entity_type,
             "entity_id": entity_id,
             "relationships": graph_store.neighborhood(organization_id, entity_type, entity_id, limit)}
+
+@router.get("/recommendations/history/{entity_type}/{entity_id}")
+def recommendation_history(entity_type: str, entity_id: str, organization_id: str, limit: int = 50):
+    _require_demo()
+    return {"organization_id": organization_id, "runs": recommendation_store.list_runs(organization_id, entity_type, entity_id, limit)}
