@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from .config import settings
+
 
 def backup_cloud(database_url: str, output_dir: str | Path, keep: int = 14) -> dict:
     parsed = urlsplit(database_url)
@@ -98,7 +100,7 @@ def main():
     parser.add_argument("--output-dir", default="backups/cloud")
     parser.add_argument("--keep", type=int, default=14)
     args = parser.parse_args()
-    database_url = os.getenv("AINUS_CLOUD_DATABASE_URL", "").strip()
+    database_url = settings.cloud_database_url.strip()
     if not database_url:
         parser.error("AINUS_CLOUD_DATABASE_URL is not configured")
     print(json.dumps(backup_cloud(database_url, args.output_dir, args.keep), indent=2))
