@@ -48,3 +48,20 @@ def test_adaptive_learning_path_api_uses_learner_mastery(tmp_path, monkeypatch):
     response = client.post("/api/intelligence/learning/path", json=payload)
     assert response.status_code == 200
     assert response.json()["recommended_next_skill"] == "basics"
+
+
+def test_cross_domain_graph_api_is_scoped_and_idempotent(tmp_path, monkeypatch):
+    from ainus.knowledge_graph import KnowledgeGraphStore
+
+    monkeypatch.setattr(intelligence_api, "_require_demo", lambda: None)
+    monkeypatch.setattr(intelligence_api, "graph_store", KnowledgeGraphStore(tmp_path / "graph.sqlite3"))
+    client = TestClient(app)
+    edge = {
+        "organization_id": "org-graph", "source_type": "individual", "source_id": "person-1",
+        "relation": "maintains", "target_type": "asset", "target_id": "motor-1",
+        "provenance": "approved assignment",
+    }
+    assert client.post("/api/intelligence/graph/edges", json=edge).json()["created"] is True
+    assert client.post("/api/intelligence/graph/edges", json=edge).json()["duplicate"] is True
+    result = client.get("/api/intelligence/graph/neighborhood/asset/motor-1?organization_id=org-graph")
+    assert len(result.json()["relationships"]) == 1
