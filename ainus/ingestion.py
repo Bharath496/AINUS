@@ -71,11 +71,8 @@ def import_csv_text(text: str, store: EventStore, source_name: str = "upload.csv
     if len(organization_ids) > 1:
         raise ValueError("A CSV import must contain events for exactly one organization")
     organization_id = next(iter(organization_ids)) if organization_ids else "unknown"
-    accepted = store.insert_events(staged_events)
-    duplicates = len(staged_events) - accepted
-
-    store.record_import_batch(
-        batch_id, organization_id, source_name, total, accepted, duplicates, rejected
+    accepted, duplicates = store.persist_import_batch(
+        staged_events, batch_id, organization_id, source_name, total, rejected
     )
     return {
         "batch_id": batch_id,
