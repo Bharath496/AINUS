@@ -4,6 +4,9 @@ import csv
 import hashlib
 import json
 import subprocess
+import sys
+
+import sklearn
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,7 +24,7 @@ FEATURES = ["temperature", "vibration", "pressure", "current", "operating_hours"
 REQUIRED = {"asset_id", "observed_at", "fault_label", *FEATURES}
 
 
-def run_benchmark(csv_path: str | Path, output_dir: str | Path, seed: int = 42) -> dict:
+def run_benchmark(\n    csv_path: str | Path, output_dir: str | Path, seed: int = 42,\n    dataset_source: str = "unspecified", dataset_license: str = "unspecified",\n    label_provenance: str = "unspecified",\n) -> dict:
     source = Path(csv_path)
     raw = source.read_bytes()
     with source.open("r", encoding="utf-8-sig", newline="") as handle:
@@ -113,13 +116,13 @@ def run_benchmark(csv_path: str | Path, output_dir: str | Path, seed: int = 42) 
         "dataset": {
             "file_name": source.name,
             "sha256": hashlib.sha256(raw).hexdigest(),
-            "rows_after_required_field_filter": int(len(rows)),
+            "input_rows": int(input_rows),\n            "rows_after_required_field_filter": int(len(rows)),\n            "dropped_incomplete_rows": int(input_rows - len(rows)),\n            "source": dataset_source,\n            "license": dataset_license,\n            "label_provenance": label_provenance,
             "train_rows": int(len(train_idx)),
             "test_rows": int(len(test_idx)),
             "train_assets": sorted(np.unique(groups[train_idx]).tolist()),
             "test_assets": sorted(np.unique(groups[test_idx]).tolist()),
         },
-        "features": FEATURES,
+        "features": FEATURES,\n        "model_parameters": {"n_estimators": 300, "max_depth": 10, "min_samples_leaf": 2, "class_weight": "balanced", "random_state": seed},
         "label": "fault_label",
         "split_strategy": "GroupShuffleSplit by asset_id; held-out assets are never in training",
         "code_revision": revision,
@@ -140,9 +143,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--csv", required=True, help="Labelled CSV with asset_id, observed_at, five features and fault_label")
     parser.add_argument("--output", default="artifacts/benchmark")
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--seed", type=int, default=42)\n    parser.add_argument("--dataset-source", default="unspecified")\n    parser.add_argument("--dataset-license", default="unspecified")\n    parser.add_argument("--label-provenance", default="unspecified")
     args = parser.parse_args()
-    report = run_benchmark(args.csv, args.output, args.seed)
+    report = run_benchmark(\n        args.csv, args.output, args.seed, args.dataset_source,\n        args.dataset_license, args.label_provenance,\n    )
     print(json.dumps(report, indent=2))
 
 
