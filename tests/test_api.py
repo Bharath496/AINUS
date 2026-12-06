@@ -50,4 +50,4 @@ def test_event_stream_rejects_unknown_roles():
 def test_server_sent_event_has_protocol_terminator():
     frame = encode_sse({"value": 1})
     assert frame.startswith("data: {")
-    assert frame.endswith("\\n\\n")
+    assert frame.endswith("\n\n")
