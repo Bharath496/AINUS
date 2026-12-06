@@ -23,6 +23,14 @@ AINUS is a human-reviewed decision-support platform. It must not connect to PLC/
 
 The four-domain core shares profiles, event history, entity-specific baselines, evidence-linked recommendations, feedback provenance and adaptive learning-path planning. `ainus/reasoning.py` returns explainable recommendation candidates. `ainus/risk.py` performs a transparent longitudinal trend screen with minimum-history safeguards; it is not a calibrated event probability. `ainus/learning.py` plans over an educator-provided prerequisite graph and heuristic learner mastery. The dashboard reads the shared intelligence summary API.
 
+## Unified intelligence, provenance and privacy
+
+The shared intelligence foundation supports individual, learner, asset and organization entities. Typed relationships are stored in `ainus/knowledge_graph.py` with organization-scoped uniqueness and bounded neighborhood queries; they are not an unrestricted graph database. `ainus/reasoning.py` emits evidence-linked recommendation candidates. `ainus/risk.py` performs versioned statistical trend screening and non-causal counterfactual scenarios. `ainus/learning.py` plans over educator-supplied prerequisite graphs and heuristic learner mastery.
+
+Recommendation outputs are persisted by observation ID and reasoning-engine version in `ainus/recommendation_store.py`. Reviewer feedback is stored separately and is never automatically promoted to a ground-truth label. Purpose-specific consent receipts gate personal and learner profile/observation/learning operations in demo mode. Entity export and deletion cover local profiles, observations, feedback, consent receipts, graph links and recommendation history; cloud replicas and backup archives still require separately managed retention/deletion procedures.
+
+All these APIs remain demo-only until verified authentication, server-derived tenant identity, authorization, audit and cloud lifecycle enforcement are completed. Caller-supplied organization IDs are not a production authorization mechanism.
+
 ## Data boundaries
 
 The canonical event store is durable. Rolling asset profiles remain in process memory. Human feedback is persisted in local SQLite but is not yet replicated to cloud PostgreSQL. Inference history is persisted locally in SQLite but is not yet replicated to the cloud PostgreSQL store. Source health is an event-freshness estimate, not a heartbeat-aware monitoring system. The SQLite database is intended for local development and single-node evaluation; it is not production multi-tenant infrastructure. Ingestion endpoints are demo-mode only until authentication, server-side tenant resolution, authorization, retention and audit controls are implemented.
