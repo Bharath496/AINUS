@@ -147,7 +147,7 @@ async function runLearningDemo() {
   return result;
 }
 async function runLab(runner, label) {
-  const buttons = ["demo-personal", "demo-risk", "demo-learning"].map((id) => $(id));
+  const buttons = ["demo-personal", "demo-risk", "demo-learning", "demo-anomaly"].map((id) => $(id));
   buttons.forEach((button) => { button.disabled = true; });
   $("lab-output").textContent = label + ": running synthetic scenario…";
   try { $("lab-output").textContent = JSON.stringify(await runner(), null, 2); await loadIntelligenceSummary(); }
@@ -181,6 +181,7 @@ async function start() {
   $("demo-personal").addEventListener("click", () => runLab(runPersonalDemo, "Personal intelligence"));
   $("demo-risk").addEventListener("click", () => runLab(runRiskDemo, "Early-risk screening"));
   $("demo-learning").addEventListener("click", () => runLab(runLearningDemo, "Adaptive learning"));
+  $("demo-anomaly").addEventListener("click", () => runLab(runAnomalyDemo, "Personalized anomaly detection"));
   connectStream();
 }
 
