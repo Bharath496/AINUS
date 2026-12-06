@@ -17,6 +17,11 @@ feedback_records = []
 UserRole = Literal["operator", "technician", "maintenance_manager", "plant_manager"]
 
 
+def encode_sse(payload: dict) -> str:
+    """Serialize one Server-Sent Event with the required blank-line terminator."""
+    return f"data: {json.dumps(payload)}\\n\\n"
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
@@ -90,7 +95,7 @@ async def events(user_role: UserRole = "operator"):
                     "observation": observation.model_dump(),
                     "prediction": result,
                 }
-                yield f"data: {json.dumps(payload)}\n\n"
+                yield encode_sse(payload)
                 tick += 1
             await asyncio.sleep(2)
 
