@@ -4,6 +4,7 @@ import json
 import os
 import sys
 
+from .config import settings
 from .cloud_storage import PostgresCloudStore
 from .event_schema import CanonicalSensorEvent
 from .storage import EventStore
@@ -39,11 +40,11 @@ def main():
     args = parser.parse_args()
     if args.batch_size < 1 or args.batch_size > 5000 or args.max_batches < 1:
         parser.error("batch-size must be 1..5000 and max-batches must be positive")
-    database_url = os.getenv("AINUS_CLOUD_DATABASE_URL", "").strip()
+    database_url = settings.cloud_database_url.strip()
     if not database_url:
         print("AINUS_CLOUD_DATABASE_URL is not configured.", file=sys.stderr)
         return 2
-    local = EventStore(os.getenv("AINUS_DATABASE_PATH", "data/ainus.sqlite3"))
+    local = EventStore(settings.database_path)
     try:
         cloud = PostgresCloudStore(database_url)
         totals = {"read": 0, "uploaded": 0, "already_present": 0}
