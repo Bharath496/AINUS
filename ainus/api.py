@@ -15,6 +15,7 @@ from .event_schema import CanonicalSensorEvent
 from .event_inference import event_to_observation
 from .ingestion import import_csv_text
 from .schemas import FeedbackRecord, SensorObservation
+from .decision import build_recommendation
 from .storage import EventStore
 from .service import AINUSService
 from .simulator import ASSETS, make_observation
@@ -61,6 +62,7 @@ def health():
         "mode": "synthetic_demo",
         "safety": "human_review_required",
         "stored_sensor_events": event_store.count_events(),
+        "stored_inference_runs": event_store.count_inference_runs(),
         "ingestion_enabled": settings.environment == "demo",
         "cloud_storage_configured": bool(settings.cloud_database_url),
         "cloud_sync": event_store.cloud_sync_stats(),
@@ -110,6 +112,7 @@ def storage_stats():
     return {
         "backend": "sqlite",
         "sensor_event_count": event_store.count_events(),
+        "inference_run_count": event_store.count_inference_runs(),
         "cloud_storage_configured": bool(settings.cloud_database_url),
         "cloud_sync": event_store.cloud_sync_stats(),
         "mqtt_rejection_count": event_store.count_mqtt_rejections(),
@@ -134,10 +137,11 @@ def inference_history(organization_id: str, limit: int = 100):
     if settings.environment != "demo":
         raise HTTPException(status_code=503, detail="Authenticated inference history is not enabled yet.")
     bounded_limit = max(1, min(limit, 500))
+    runs = event_store.list_inference_runs(organization_id, bounded_limit)
     return {
         "organization_id": organization_id,
-        "count": len(event_store.list_inference_runs(organization_id, bounded_limit)),
-        "runs": event_store.list_inference_runs(organization_id, bounded_limit),
+        "count": len(runs),
+        "runs": runs,
     }
 
 
@@ -199,7 +203,24 @@ def predict_stored_event(
             "inference_run_id": existing["run_id"],
             "inference_created_at": existing["created_at"],
             "cached": True,
-            "prediction": existing["prediction"],
+            "prediction": {
+                **existing["prediction"],
+                "recommended_actions": build_recommendation(
+                    existing["prediction"]["risk_score"],
+                    existing["prediction"]["possible_contributors"],
+                    {"organization": existing["prediction"].get("personalization", {}).get("organization_context", {})},
+                    user_role,
+                ),
+                "personalization": {
+                    **existing["prediction"].get("personalization", {}),
+                    "user_context": {
+                        **existing["prediction"].get("personalization", {}).get("user_context", {}),
+                        "user_id": user_id,
+                        "role": user_role,
+                        "scope": "role-based presentation only",
+                    },
+                },
+            },
         }
     try:
         observation = event_to_observation(event, user_role=user_role, user_id=user_id)
