@@ -60,6 +60,8 @@ class CanonicalSensorEvent(BaseModel):
 
     def model_feature_values(self) -> dict[str, float]:
         """Map known demo channels; never invent missing readings."""
+        if self.quality != "good":
+            return {}
         aliases = {
             "temperature": ("temperature", "temperature_c"),
             "vibration": ("vibration", "vibration_mm_s"),
