@@ -13,7 +13,9 @@ AINUS is a human-reviewed decision-support platform. It must not connect to PLC/
 5. **Feature adapter:** maps only known, good-quality channels to the five-feature demo ML model. It does not fabricate missing values or perform arbitrary unit conversion.
 6. **ML:** Isolation Forest anomaly score and Random Forest fault-classification baseline, trained on synthetic demo data.
 7. **Research benchmark:** labelled CSV, asset-held-out group split, fixed seed, majority-class baseline, Random Forest metrics, dataset checksum and report.
-8. **Inference history:** durable, model-versioned results keyed by organization and source event; duplicate requests reuse the stored result. Role-specific recommendations are rendered for the requesting role.\n9. **Replay and source observability:** bounded replay finds stored events without a result; source freshness summaries are derived from receive timestamps and event quality.\n10. **Decision layer:** transparent risk fusion and role-aware action templates.
+8. **Inference history:** durable, model-versioned results keyed by organization and source event; duplicate requests reuse the stored result. Role-specific recommendations are rendered for the requesting role.
+9. **Replay and source observability:** bounded replay finds stored events without a result; source freshness summaries are derived from receive timestamps and event quality.
+10. **Decision layer:** transparent risk fusion and role-aware action templates.
 11. **Human feedback:** outcomes are recorded separately and are not automatically treated as training labels.
 12. **Presentation:** FastAPI API and browser dashboard, including local CSV import controls.
 
