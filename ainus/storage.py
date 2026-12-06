@@ -11,10 +11,13 @@ class EventStore:
     def __init__(self, database_path: str | Path):
         self.database_path = Path(database_path)
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(self.database_path, timeout=30) as connection:
-            connection.execute("PRAGMA journal_mode = WAL")
-            connection.execute("PRAGMA synchronous = FULL")
-            connection.execute("PRAGMA busy_timeout = 30000")
+        bootstrap = sqlite3.connect(self.database_path, timeout=30)
+        try:
+            bootstrap.execute("PRAGMA journal_mode = WAL")
+            bootstrap.execute("PRAGMA synchronous = FULL")
+            bootstrap.execute("PRAGMA busy_timeout = 30000")
+        finally:
+            bootstrap.close()
         self._migrate()
 
     def _connect(self):
