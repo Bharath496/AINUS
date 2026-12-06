@@ -7,7 +7,10 @@ from pathlib import Path
 
 from ainus.dataset_validation import (
     evaluate_grouped_random_forest,
+    HYDRAULIC_CHANNELS,
+    evaluate_temporal_random_forest,
     load_harth_examples,
+    load_hydraulic_examples,
     load_oulad_examples,
     sha256_file,
 )
@@ -18,6 +21,7 @@ def main() -> int:
     parser.add_argument("--oulad-dir", type=Path, help="Directory containing studentInfo.csv and studentVle.csv")
     parser.add_argument("--oulad-cutoff-day", type=int, default=30)
     parser.add_argument("--harth-dir", type=Path, help="Directory containing per-subject S###.csv files")
+    parser.add_argument("--hydraulic-dir", type=Path, help="Directory containing UCI hydraulic sensor matrices and profile.txt")
     parser.add_argument("--harth-sample-every", type=int, default=100,
                         help="Keep one row per N samples per subject (default: 100)")
     args = parser.parse_args()
@@ -54,8 +58,22 @@ def main() -> int:
             ),
         }
 
+    if args.hydraulic_dir:
+        examples = load_hydraulic_examples(args.hydraulic_dir, stable_only=True)
+        files = [args.hydraulic_dir / "profile.txt"] + [
+            args.hydraulic_dir / f"{channel}.txt" for channel in HYDRAULIC_CHANNELS
+        ]
+        feature_keys = sorted(examples[0]["features"])
+        reports["hydraulic_condition_monitoring"] = {
+            "source_files": {path.name: sha256_file(path) for path in files},
+            "stable_cycle_filter": "stable_flag == 0 (per UCI documentation)",
+            "evaluation": evaluate_temporal_random_forest(
+                examples, feature_keys=feature_keys,
+            ),
+        }
+
     if not reports:
-        parser.error("provide at least one of --oulad-dir or --harth-dir")
+        parser.error("provide at least one of --oulad-dir, --harth-dir or --hydraulic-dir")
     print(json.dumps(reports, indent=2, sort_keys=True))
     return 0
 
