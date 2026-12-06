@@ -10,7 +10,7 @@ AINUS is a research-oriented platform for asset-aware operational risk intellige
 - ML baseline: Isolation Forest anomaly scoring and Random Forest fault classification.
 - Per-asset rolling baseline and organization context.
 - Optional PyTorch LSTM autoencoder experiment.
-- Browser dashboard, tests, Docker and CI.
+- Browser dashboard with selectable operator, technician, maintenance-manager and plant-manager views; tests, Docker and CI.
 
 The simulator and trained models use **synthetic data only**. They do not demonstrate industrial accuracy and must not be represented as validated failure predictors.
 
@@ -56,7 +56,8 @@ Test whether asset-specific adaptation and organization context improve anomaly 
 
 ## Documentation
 - [Architecture](docs/ARCHITECTURE.md)
-- [Research protocol](docs/RESEARCH.md)
+- [Research and validation protocol](docs/RESEARCH.md)
+- [Industrial integration boundary](docs/INTEGRATION.md)
 - [Delivery roadmap](docs/ROADMAP.md)
 - [Security and safety](docs/SECURITY.md)
 
