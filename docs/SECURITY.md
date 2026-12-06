@@ -12,7 +12,7 @@ AINUS has a local synthetic-data demo mode, durable SQLite event/inference stora
 - Encrypt transport and storage; keep secrets out of source control.
 - Define retention, deletion, export and incident response procedures.
 - Validate uploads, message sizes, sensor ranges and MQTT topic permissions.
-- [x] Append-only metadata audit for authenticated API requests and denials; administrator audit-history endpoint.
+- [x] Append-only metadata audit for authenticated API requests and denials, consent lifecycle, feedback, learning activity and privacy export/deletion; administrator audit-history endpoint.
 - [ ] Explicit audit events for consent lifecycle, model changes, recommendation decisions and human outcomes; external tamper protection.
 - Treat manuals, uploaded documents and sensor payloads as untrusted input.
 - Prevent prompt injection and restrict AI tools to explicitly authorized read-only actions.
