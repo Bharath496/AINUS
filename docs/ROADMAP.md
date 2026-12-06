@@ -52,7 +52,8 @@ AINUS is developed in eight gated stages. A stage is complete only when implemen
 - [x] OIDC JWT signature, issuer, audience, expiry and subject verification
 - [x] Verified organization claim matched against request query/body tenant IDs
 - [x] Route-level role gates for platform_admin, org_admin, operator, technician, educator and guardian
-- [ ] Resource-level ownership, learner-self access and per-record authorization
+- [x] Learner-self and explicit guardian-to-learner authorization for profile reads and privacy export/deletion
+- [ ] Asset assignment and per-record authorization across every API route
 - [ ] Browser login/session integration and tenant identity from verified claims throughout persistence
 - [x] Append-only metadata audit of authenticated API requests and denials with tenant-scoped admin read endpoint
 - [x] Consent grant/withdrawal, recommendation feedback, learning activity/path and privacy export/deletion audit events
@@ -63,9 +64,9 @@ AINUS is developed in eight gated stages. A stage is complete only when implemen
 ## 7. Real-world validation
 - [x] Synthetic smoke-test benchmark and data provenance boundary
 - [x] Candidate CC BY 4.0 activity and learning-analytics datasets catalogued with license cautions
-- [x] Add source-specific OULAD and HARTH CSV adapters, schema validation and SHA-256 utilities (raw files remain user-provided)
+- [x] Add source-specific OULAD, HARTH and UCI hydraulic test-rig adapters, schema validation and SHA-256 utilities (raw files remain user-provided)
 - [x] Add deterministic learner/subject group-holdout split utility and baseline classification metrics
-- [x] Add reproducible Random Forest baseline evaluator and CLI with source SHA-256 manifest output
+- [x] Add reproducible Random Forest baseline evaluators (learner/subject group holdout and hydraulic chronological holdout) with source SHA-256 manifest output
 - [ ] Download, checksum and ingest authorized real dataset files; record actual source versions and checksums
 - [ ] Entity/group and temporal holdout evaluation
 - [ ] Calibration, confidence intervals, subgroup and domain-shift analysis
