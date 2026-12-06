@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import settings
+from .audit import AuditStore
 from .auth import require_api_access
 from .reasoning import build_recommendations
 from .risk import assess_early_risk
@@ -21,6 +22,7 @@ feedback_store = FeedbackStore(settings.database_path)
 consent_store = ConsentStore(settings.database_path)
 graph_store = KnowledgeGraphStore(settings.database_path)
 recommendation_store = RecommendationStore(settings.database_path)
+audit_store = AuditStore(settings.database_path)
 
 
 class ConsentReceiptInput(BaseModel):
@@ -69,6 +71,15 @@ def _require_personal_data_consent(item: BehaviourObservation) -> None:
 
 def _require_demo(*roles: str) -> None:
     require_api_access(tuple(roles))
+
+
+@router.get("/audit/events")
+def audit_events(limit: int = 100):
+    identity = require_api_access(("org_admin", "platform_admin"))
+    if identity is None:
+        raise HTTPException(status_code=401, detail="Verified identity is required.")
+    return {"organization_id": identity.organization_id,
+            "events": audit_store.list_events(identity.organization_id, limit)}
 
 
 @router.get("/summary")
