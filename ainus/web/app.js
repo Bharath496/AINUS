@@ -128,6 +128,15 @@ async function runRiskDemo() {
   result = await postIntel("assess", { organization_id: "ainus-synthetic-lab", entity_type: "individual", entity_id: id, domain: "risk", observation_id: "risk-demo-change", observed_at: "2026-11-09T12:00:00Z", features: { routine_variance: 0.95, service_load: 23 }, context: { source: "synthetic_demo" } });
   return { subject: id, early_risk: result.early_risk, recommendations: result.recommendation_engine.recommendations };
 }
+async function runAnomalyDemo() {
+  const id = "synthetic-asset-01";
+  await postIntel("profiles", { organization_id: "ainus-synthetic-lab", entity_type: "asset", entity_id: id, display_name: "Synthetic demo motor", attributes: { data_source: "generated_demo" } });
+  let result;
+  for (let day = 1; day <= 6; day += 1) result = await postIntel("assess", { organization_id: "ainus-synthetic-lab", entity_type: "asset", entity_id: id, domain: "anomaly", observation_id: "asset-demo-day-" + day, observed_at: "2026-10-" + String(day).padStart(2, "0") + "T12:00:00Z", features: { vibration_mm_s: 2.1 + (day % 2) * 0.05, temperature_c: 64 + (day % 2) }, context: { source: "synthetic_demo" } });
+  result = await postIntel("assess", { organization_id: "ainus-synthetic-lab", entity_type: "asset", entity_id: id, domain: "anomaly", observation_id: "asset-demo-spike", observed_at: "2026-10-07T12:00:00Z", features: { vibration_mm_s: 9.5, temperature_c: 66 }, context: { source: "synthetic_demo" } });
+  return { asset: id, personalized_anomaly_assessment: result.observation, recommendations: result.recommendation_engine.recommendations };
+}
+
 async function runLearningDemo() {
   const id = "synthetic-learner-01";
   await grantLabConsent("learner", id, "learning_analytics");
