@@ -22,14 +22,14 @@ The simulator and generated benchmark data are **synthetic**. They are software 
 python -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev,cloud]"
 # PowerShell: $env:AINUS_ENV="demo"
 # Windows cmd: set AINUS_ENV=demo
 # macOS/Linux: export AINUS_ENV=demo
 uvicorn ainus.api:app --reload
 ```
 
-Open http://127.0.0.1:8000 and http://127.0.0.1:8000/docs. The SQLite database is created at `data/ainus.sqlite3`; override it with `AINUS_DATABASE_PATH`.
+Open http://127.0.0.1:8000 and http://127.0.0.1:8000/docs. The SQLite database is created at `data/ainus.sqlite3`; override it with `AINUS_DATABASE_PATH`. Optional Neon/PostgreSQL replication uses `AINUS_CLOUD_DATABASE_URL`; keep this secret out of Git and frontend code.
 
 Run tests and the synthetic benchmark:
 
@@ -106,3 +106,28 @@ No synthetic benchmark score is presented as industrial performance. Real-data v
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+
+## Hybrid local + cloud storage
+
+AINUS uses SQLite as its local edge-first write store and PostgreSQL (Neon-compatible) as an idempotent cloud replica. The local database remains usable when the network is down. A retryable outbox tracks unsynced rows; the cloud copy uses the same `(organization_id, event_id)` uniqueness key. The cloud replica is considered synchronized only after the cloud transaction commits and the local outbox is marked. A crash between those steps is safe: the next sync replays the event and PostgreSQL ignores the duplicate.
+
+1. Create a free Neon PostgreSQL project at https://neon.com/ and copy its pooled connection string.
+2. Set `AINUS_CLOUD_DATABASE_URL` to that string. It must include `sslmode=require` or stronger. Keep the secret out of Git and frontend code.
+3. Install cloud support with `pip install -e ".[cloud]"`.
+4. Run `python -m ainus.sync` to replicate pending local events. Schedule this command periodically when the app is online.
+5. Check `GET /api/storage/stats` for pending, synced and failed counts.
+
+The current Neon Free plan is suitable for development and a small pilot, not a production durability guarantee: it includes 1 GB per project, 100 compute-hours per month, a five-minute idle scale-to-zero policy and a six-hour restore history. Free-tier limits can suspend compute or block writes. Maintain independent local backups and test restore procedures. A Neon account and database are not provisioned automatically; the account owner must create the project and supply its connection secret.
+
+For Docker Compose, export `AINUS_CLOUD_DATABASE_URL` before `docker compose up`. SQLite remains in the Docker named volume when cloud credentials are absent.
+
+## Stored-event inference
+
+After canonical events are imported, infer directly from a stored event:
+
+```bash
+curl -X POST "http://127.0.0.1:8000/api/events/evt-0001/predict?organization_id=demo-factory&user_role=technician"
+```
+
+The adapter requires all five model channels to be present and good quality. It performs explicit, tested conversions (for example Kelvin to Celsius and kPa to bar); unknown units are rejected rather than guessed. This endpoint remains demo-only until authenticated tenant authorization is implemented.
