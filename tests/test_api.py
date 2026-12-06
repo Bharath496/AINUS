@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from ainus.api import app
+from ainus.api import app, encode_sse
 
 
 def test_health_and_assets():
@@ -45,3 +45,9 @@ def test_event_stream_rejects_unknown_roles():
     with TestClient(app) as client:
         response = client.get("/api/events?user_role=administrator")
         assert response.status_code == 422
+
+
+def test_server_sent_event_has_protocol_terminator():
+    frame = encode_sse({"value": 1})
+    assert frame.startswith("data: {")
+    assert frame.endswith("\\n\\n")
