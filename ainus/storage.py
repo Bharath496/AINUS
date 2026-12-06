@@ -96,35 +96,48 @@ class EventStore:
             json.dumps(payload, separators=(",", ":"), sort_keys=True),
         )
 
-    def insert_events(self, events: list[CanonicalSensorEvent]) -> int:
-        """Insert a batch atomically; return the number of newly stored events."""
+    @staticmethod
+    def _insert_events(connection, events: list[CanonicalSensorEvent]) -> int:
         if not events:
             return 0
+        cursor = connection.executemany(
+            """INSERT OR IGNORE INTO sensor_events
+            (event_id, organization_id, site_id, asset_id, observed_at,
+             received_at, source_id, schema_version, quality, event_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            [EventStore._event_row(event) for event in events],
+        )
+        return max(0, cursor.rowcount)
+
+    def insert_events(self, events: list[CanonicalSensorEvent]) -> int:
+        """Insert a batch atomically; return the number of newly stored events."""
         with self._connection() as connection:
-            cursor = connection.executemany(
-                """INSERT OR IGNORE INTO sensor_events
-                (event_id, organization_id, site_id, asset_id, observed_at,
-                 received_at, source_id, schema_version, quality, event_json)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                [self._event_row(event) for event in events],
-            )
-            return max(0, cursor.rowcount)
+            return self._insert_events(connection, events)
 
     def insert_event(self, event: CanonicalSensorEvent) -> bool:
         return self.insert_events([event]) == 1
 
-    def record_import_batch(
-        self, batch_id: str, organization_id: str, source_name: str,
-        total_rows: int, accepted_rows: int, duplicate_rows: int, rejected_rows: int,
-    ) -> None:
+    def persist_import_batch(
+        self,
+        events: list[CanonicalSensorEvent],
+        batch_id: str,
+        organization_id: str,
+        source_name: str,
+        total_rows: int,
+        rejected_rows: int,
+    ) -> tuple[int, int]:
+        """Atomically persist accepted events and the import audit record."""
         with self._connection() as connection:
+            accepted = self._insert_events(connection, events)
+            duplicates = len(events) - accepted
             connection.execute(
                 """INSERT INTO csv_import_batches
                 (batch_id, organization_id, source_name, total_rows, accepted_rows,
                  duplicate_rows, rejected_rows) VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (batch_id, organization_id, source_name, total_rows, accepted_rows,
-                 duplicate_rows, rejected_rows),
+                (batch_id, organization_id, source_name, total_rows, accepted,
+                 duplicates, rejected_rows),
             )
+            return accepted, duplicates
 
     def count_events(self, organization_id: str | None = None) -> int:
         with self._connection() as connection:
