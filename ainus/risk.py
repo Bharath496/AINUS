@@ -8,11 +8,14 @@ from __future__ import annotations
 import math
 from statistics import median
 
+RISK_SCREEN_VERSION = "ainus-risk-trend-screen-v1"
+
 
 def assess_early_risk(history: list[dict], current: dict[str, float]) -> dict:
     if len(history) < 8:
         return {
             "status": "insufficient_history",
+            "engine_version": RISK_SCREEN_VERSION,
             "risk_band": "unknown",
             "risk_score": None,
             "horizon": None,
@@ -21,6 +24,7 @@ def assess_early_risk(history: list[dict], current: dict[str, float]) -> dict:
         }
     signals = []
     weighted = []
+    feature_scores = []
     for feature, value in current.items():
         values = [
             float(item[feature]) for item in history
@@ -38,6 +42,7 @@ def assess_early_risk(history: list[dict], current: dict[str, float]) -> dict:
         trend = (sum(recent) / len(recent)) - (sum(previous) / len(previous)) if previous else 0.0
         score = min(1.0, abs(z) / 6.0 * 0.7 + min(abs(trend) / scale, 3.0) / 3.0 * 0.3)
         weighted.append(score)
+        feature_scores.append({"feature": feature, "score": score, "baseline_median": center})
         if score >= 0.45:
             signals.append({
                 "feature": feature, "baseline_median": round(center, 6),
@@ -46,14 +51,31 @@ def assess_early_risk(history: list[dict], current: dict[str, float]) -> dict:
             })
     if not weighted:
         return {
-            "status": "insufficient_feature_history", "risk_band": "unknown",
+            "status": "insufficient_feature_history", "engine_version": RISK_SCREEN_VERSION,
+            "risk_band": "unknown",
             "risk_score": None, "horizon": None, "signals": [],
             "notice": "No feature had sufficient valid history for assessment.",
         }
     score = round(max(weighted), 4)
     band = "elevated" if score >= 0.65 else "watch" if score >= 0.4 else "no_signal"
+    counterfactuals = []
+    for feature_item in feature_scores:
+        alternative = max(
+            (item["score"] for item in feature_scores if item["feature"] != feature_item["feature"]),
+            default=0.0,
+        )
+        counterfactuals.append({
+            "feature": feature_item["feature"],
+            "scenario": "If this feature returned to its historical median",
+            "current_screening_score": score,
+            "hypothetical_screening_score": round(alternative, 4),
+            "score_reduction": round(max(0.0, score - alternative), 4),
+            "causal_claim": False,
+        })
     return {
-        "status": "screened", "risk_band": band, "risk_score": score,
+        "status": "screened", "engine_version": RISK_SCREEN_VERSION,
+        "risk_band": band, "risk_score": score,
+        "counterfactual_scenarios": sorted(counterfactuals, key=lambda item: item["score_reduction"], reverse=True),
         "horizon": "near-term pattern screening; no calibrated time-to-event estimate",
         "signals": sorted(signals, key=lambda item: item["screening_score"], reverse=True),
         "notice": "This is a statistical screening score, not a failure probability or diagnosis. Human review is required.",
