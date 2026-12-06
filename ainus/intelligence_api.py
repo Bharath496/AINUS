@@ -41,6 +41,20 @@ class RecommendationFeedbackInput(BaseModel):
     notes: str = Field(default="", max_length=1000)
 
 
+def _require_profile_consent(item: EntityProfileInput) -> None:
+    if item.entity_type == "individual":
+        purpose = "personalization"
+    elif item.entity_type == "learner":
+        purpose = "learning_analytics"
+    else:
+        return
+    if not consent_store.is_granted(item.organization_id, item.entity_type, item.entity_id, purpose):
+        raise HTTPException(status_code=403, detail=f"Current consent is required for purpose: {purpose}.")
+
+def _require_learning_consent(item: LearningAttempt) -> None:
+    if not consent_store.is_granted(item.organization_id, "learner", item.learner_id, "learning_analytics"):
+        raise HTTPException(status_code=403, detail="Current consent is required for purpose: learning_analytics.")
+
 def _require_personal_data_consent(item: BehaviourObservation) -> None:
     if item.entity_type not in {"individual", "learner"}:
         return
@@ -73,6 +87,7 @@ def intelligence_summary():
 @router.post("/profiles")
 def create_or_update_profile(item: EntityProfileInput):
     _require_demo()
+    _require_profile_consent(item)
     return store.upsert_profile(item)
 
 
@@ -95,6 +110,7 @@ def record_observation(item: BehaviourObservation):
 @router.post("/learning/attempts")
 def record_learning_attempt(item: LearningAttempt):
     _require_demo()
+    _require_learning_consent(item)
     return store.record_learning_attempt(item)
 
 
