@@ -30,5 +30,9 @@ def test_benchmark_is_asset_held_out_and_reproducible(tmp_path):
     assert report_a["dataset"]["test_assets"]
     assert set(report_a["dataset"]["train_assets"]).isdisjoint(report_a["dataset"]["test_assets"])
     assert report_a["metrics"] == report_b["metrics"]
+    assert report_a["metrics"]["random_forest"]["f1"] >= report_a["metrics"]["majority_baseline"]["f1"]
+    assert report_a["dataset"]["sha256"]
+    assert report_a["environment"]["scikit_learn"]
+    assert report_a["dataset"]["dropped_incomplete_rows"] == 0
     assert (tmp_path / "run-a" / "fault_model.joblib").exists()
     assert (tmp_path / "run-a" / "benchmark_report.json").exists()
