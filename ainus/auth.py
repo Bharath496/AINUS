@@ -1,5 +1,6 @@
-"""OIDC JWT verification and tenant-scope enforcement for AINUS APIs."""
+"""OIDC JWT verification, tenant-scope enforcement and request auditing."""
 from __future__ import annotations
+
 import json
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -10,6 +11,7 @@ import jwt
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from .audit import AuditStore
 from .config import settings
 
 
@@ -44,7 +46,9 @@ def verify_bearer_token(token: str) -> VerifiedIdentity:
     if not isinstance(organization_id, str) or not organization_id.strip():
         raise ValueError("A verified organization_id or org_id claim is required.")
     roles = claims.get("roles", [])
-    if not isinstance(roles, list) or not roles or any(not isinstance(role, str) or not role.strip() for role in roles):
+    if not isinstance(roles, list) or not roles or any(
+        not isinstance(role, str) or not role.strip() for role in roles
+    ):
         raise ValueError("OIDC roles claim must be a non-empty list of role strings.")
     return VerifiedIdentity(subject=subject, organization_id=organization_id, roles=tuple(roles))
 
@@ -60,22 +64,53 @@ def require_api_access(allowed_roles: tuple[str, ...] = ()) -> VerifiedIdentity 
     return identity
 
 
+def _audit(
+    request: Request, *, status_code: int, outcome: str,
+    identity: VerifiedIdentity | None = None,
+) -> None:
+    try:
+        AuditStore(settings.database_path).record(
+            action=request.method,
+            resource=request.url.path,
+            outcome=outcome,
+            status_code=status_code,
+            organization_id=identity.organization_id if identity else None,
+            actor_subject=identity.subject if identity else None,
+            actor_roles=identity.roles if identity else (),
+            request_id=request.headers.get("x-request-id", "")[:128] or None,
+        )
+    except Exception:
+        # Audit storage failure must be surfaced operationally, not leak request data.
+        # The request continues; production monitoring should alert on audit DB errors.
+        return
+
+
 async def oidc_tenant_middleware(request: Request, call_next):
     if settings.environment == "demo" or not request.url.path.startswith("/api/") or request.url.path == "/api/health":
         return await call_next(request)
+
     authorization = request.headers.get("authorization", "")
     scheme, _, token = authorization.partition(" ")
     if scheme.lower() != "bearer" or not token.strip():
-        return JSONResponse(status_code=401, content={"detail": "Bearer access token required."})
+        response = JSONResponse(status_code=401, content={"detail": "Bearer access token required."})
+        _audit(request, status_code=401, outcome="authentication_denied")
+        return response
     try:
         identity = verify_bearer_token(token.strip())
     except RuntimeError as error:
-        return JSONResponse(status_code=503, content={"detail": str(error)})
+        response = JSONResponse(status_code=503, content={"detail": str(error)})
+        _audit(request, status_code=503, outcome="authentication_unavailable")
+        return response
     except Exception:
-        return JSONResponse(status_code=401, content={"detail": "Access token is invalid or expired."})
+        response = JSONResponse(status_code=401, content={"detail": "Access token is invalid or expired."})
+        _audit(request, status_code=401, outcome="authentication_denied")
+        return response
+
     requested_org = request.query_params.get("organization_id")
     if requested_org and requested_org != identity.organization_id:
-        return JSONResponse(status_code=403, content={"detail": "Token organization does not match requested organization."})
+        response = JSONResponse(status_code=403, content={"detail": "Token organization does not match requested organization."})
+        _audit(request, status_code=403, outcome="tenant_scope_denied", identity=identity)
+        return response
     if request.method in {"POST", "PUT", "PATCH"}:
         body = await request.body()
         if body and "application/json" in request.headers.get("content-type", ""):
@@ -86,9 +121,18 @@ async def oidc_tenant_middleware(request: Request, call_next):
             if isinstance(payload, dict):
                 body_org = payload.get("organization_id")
                 if body_org and body_org != identity.organization_id:
-                    return JSONResponse(status_code=403, content={"detail": "Token organization does not match payload organization."})
+                    response = JSONResponse(status_code=403, content={"detail": "Token organization does not match payload organization."})
+                    _audit(request, status_code=403, outcome="tenant_scope_denied", identity=identity)
+                    return response
+
     context_token = current_identity.set(identity)
     try:
-        return await call_next(request)
+        response = await call_next(request)
+        _audit(
+            request, status_code=response.status_code,
+            outcome="success" if response.status_code < 400 else "request_denied",
+            identity=identity,
+        )
+        return response
     finally:
         current_identity.reset(context_token)
