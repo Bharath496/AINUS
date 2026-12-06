@@ -2,6 +2,7 @@
 import hashlib
 import json
 import sqlite3
+from datetime import datetime, timezone
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -135,6 +136,29 @@ class EventStore:
                 )
                 connection.execute(
                     "INSERT INTO schema_migrations(version, applied_at) VALUES (3, CURRENT_TIMESTAMP)"
+                )
+
+            if 4 not in applied:
+                connection.execute(
+                    """CREATE TABLE IF NOT EXISTS inference_runs (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        organization_id TEXT NOT NULL,
+                        event_id TEXT NOT NULL,
+                        asset_id TEXT NOT NULL,
+                        model_version TEXT NOT NULL,
+                        prediction_json TEXT NOT NULL,
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE (organization_id, event_id, model_version),
+                        FOREIGN KEY (organization_id, event_id)
+                            REFERENCES sensor_events (organization_id, event_id)
+                    )"""
+                )
+                connection.execute(
+                    """CREATE INDEX IF NOT EXISTS idx_inference_asset_time
+                    ON inference_runs (organization_id, asset_id, created_at)"""
+                )
+                connection.execute(
+                    "INSERT INTO schema_migrations(version, applied_at) VALUES (4, CURRENT_TIMESTAMP)"
                 )
 
     @staticmethod
@@ -276,6 +300,95 @@ class EventStore:
             "pending": int(row["pending"] or 0),
             "failed": int(row["failed"] or 0),
         }
+
+
+    def get_inference(self, organization_id: str, event_id: str, model_version: str) -> dict | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                """SELECT id, prediction_json, created_at FROM inference_runs
+                WHERE organization_id = ? AND event_id = ? AND model_version = ?""",
+                (organization_id, event_id, model_version),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "run_id": int(row["id"]),
+            "created_at": row["created_at"],
+            "prediction": json.loads(row["prediction_json"]),
+        }
+
+    def save_inference(
+        self, organization_id: str, event_id: str, asset_id: str,
+        model_version: str, prediction: dict,
+    ) -> dict:
+        payload = json.dumps(prediction, separators=(",", ":"), sort_keys=True)
+        with self._connection() as connection:
+            connection.execute(
+                """INSERT OR IGNORE INTO inference_runs
+                (organization_id, event_id, asset_id, model_version, prediction_json)
+                VALUES (?, ?, ?, ?, ?)""",
+                (organization_id, event_id, asset_id, model_version, payload),
+            )
+            row = connection.execute(
+                """SELECT id, prediction_json, created_at FROM inference_runs
+                WHERE organization_id = ? AND event_id = ? AND model_version = ?""",
+                (organization_id, event_id, model_version),
+            ).fetchone()
+        return {
+            "run_id": int(row["id"]),
+            "created_at": row["created_at"],
+            "prediction": json.loads(row["prediction_json"]),
+        }
+
+    def list_unpredicted_events(
+        self, organization_id: str, model_version: str, limit: int = 100,
+    ) -> list[dict]:
+        bounded_limit = max(1, min(limit, 200))
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT e.event_id, e.event_json FROM sensor_events e
+                LEFT JOIN inference_runs p
+                  ON p.organization_id = e.organization_id
+                 AND p.event_id = e.event_id AND p.model_version = ?
+                WHERE e.organization_id = ? AND p.id IS NULL
+                ORDER BY e.observed_at, e.id LIMIT ?""",
+                (model_version, organization_id, bounded_limit),
+            ).fetchall()
+        return [
+            {"event_id": row["event_id"], "event": json.loads(row["event_json"])}
+            for row in rows
+        ]
+
+    def source_health(self, organization_id: str, stale_after_seconds: int = 300) -> list[dict]:
+        threshold = max(1, min(stale_after_seconds, 86400))
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT source_id, site_id, COUNT(*) AS event_count,
+                    MAX(received_at) AS last_received_at,
+                    MAX(observed_at) AS last_observed_at,
+                    SUM(CASE WHEN quality != 'good' THEN 1 ELSE 0 END) AS non_good_events
+                FROM sensor_events
+                WHERE organization_id = ?
+                GROUP BY source_id, site_id
+                ORDER BY source_id, site_id""",
+                (organization_id,),
+            ).fetchall()
+        result = []
+        now = datetime.now(timezone.utc)
+        for row in rows:
+            last_received = datetime.fromisoformat(row["last_received_at"])
+            age_seconds = max(0, int((now - last_received).total_seconds()))
+            result.append({
+                "source_id": row["source_id"],
+                "site_id": row["site_id"],
+                "event_count": int(row["event_count"]),
+                "last_received_at": row["last_received_at"],
+                "last_observed_at": row["last_observed_at"],
+                "non_good_events": int(row["non_good_events"] or 0),
+                "seconds_since_last_event": age_seconds,
+                "status": "stale" if age_seconds > threshold else "receiving",
+            })
+        return result
 
     def record_mqtt_rejection(self, topic: str, payload: bytes, error: str) -> None:
         digest = hashlib.sha256(payload).hexdigest()
