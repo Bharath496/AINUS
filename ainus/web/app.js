@@ -95,6 +95,7 @@ async function loadIntelligenceSummary() {
     $("intel-profiles").textContent = result.profiles;
     $("intel-observations").textContent = result.observations;
     $("intel-skills").textContent = result.learner_skill_records;
+    $("intel-edges").textContent = result.relationship_edges;
     $("intel-status").textContent = "Shared intelligence APIs online · " + result.mode.replaceAll("_", " ") + " · " + result.domains.length + " connected domains defined.";
   } catch (error) {
     $("intel-status").textContent = "Intelligence status unavailable: " + error.message;
