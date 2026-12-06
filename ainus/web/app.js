@@ -84,7 +84,38 @@ async function start() {
   }
 
   $("role-select").addEventListener("change", connectStream);
+  $("csv-import").addEventListener("click", importCsv);
   connectStream();
 }
 
 start();
+
+
+async function importCsv() {
+  const file = $("csv-file").files[0];
+  if (!file) {
+    $("import-status").textContent = "Choose a CSV file first.";
+    return;
+  }
+  const button = $("csv-import");
+  button.disabled = true;
+  $("import-status").textContent = "Uploading and validating rows…";
+  try {
+    const response = await fetch(`/api/ingest/csv?filename=${encodeURIComponent(file.name)}`, {
+      method: "POST",
+      headers: { "Content-Type": "text/csv" },
+      body: await file.text(),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || "Import failed");
+    $("import-status").textContent =
+      `Import complete: ${result.accepted_rows} stored, ${result.duplicate_rows} duplicates, ${result.rejected_rows} rejected (of ${result.total_rows}).`;
+    const health = await fetch("/api/health").then((item) => item.json());
+    $("asset-count").textContent = $("asset-count").textContent;
+    $("import-status").textContent += ` Total stored events: ${health.stored_sensor_events}.`;
+  } catch (error) {
+    $("import-status").textContent = `Import error: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+}
