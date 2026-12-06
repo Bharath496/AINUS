@@ -4,7 +4,7 @@ import os
 
 @dataclass(frozen=True)
 class Settings:
-    environment: str = os.getenv("AINUS_ENV", "demo")
+    environment: str = os.getenv("AINUS_ENV", "production")
     event_interval_seconds: float = float(os.getenv("AINUS_EVENT_INTERVAL", "2"))
     max_feedback_records: int = int(os.getenv("AINUS_MAX_FEEDBACK", "5000"))
     database_path: str = os.getenv("AINUS_DATABASE_PATH", "data/ainus.sqlite3")
