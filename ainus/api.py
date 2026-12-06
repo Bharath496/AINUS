@@ -1,5 +1,6 @@
 import asyncio
 import json
+from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -72,6 +73,7 @@ def assets():
 def ingest_event(event: CanonicalSensorEvent):
     if settings.environment != "demo":
         raise HTTPException(status_code=503, detail="Authenticated ingestion is not enabled yet.")
+    event = event.model_copy(update={"received_at": datetime.now(timezone.utc)})
     inserted = event_store.insert_event(event)
     return {"accepted": inserted, "duplicate": not inserted, "event_id": event.event_id}
 
