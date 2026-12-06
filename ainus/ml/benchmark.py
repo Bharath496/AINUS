@@ -9,6 +9,7 @@ from pathlib import Path
 
 import joblib
 import numpy as np
+from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score, average_precision_score, confusion_matrix, f1_score,
@@ -66,17 +67,26 @@ def run_benchmark(csv_path: str | Path, output_dir: str | Path, seed: int = 42) 
         class_weight="balanced", random_state=seed, n_jobs=-1,
     )
     model.fit(x[train_idx], y[train_idx])
-    probabilities = model.predict_proba(x[test_idx])[:, 1]
-    predictions = (probabilities >= 0.5).astype(int)
-    tn, fp, fn, tp = confusion_matrix(y[test_idx], predictions, labels=[0, 1]).ravel()
+    baseline = DummyClassifier(strategy="prior")
+    baseline.fit(x[train_idx], y[train_idx])
+
+    def evaluate(estimator):
+        probabilities = estimator.predict_proba(x[test_idx])[:, 1]
+        predictions = (probabilities >= 0.5).astype(int)
+        tn, fp, fn, tp = confusion_matrix(y[test_idx], predictions, labels=[0, 1]).ravel()
+        return {
+            "accuracy": float(accuracy_score(y[test_idx], predictions)),
+            "precision": float(precision_score(y[test_idx], predictions, zero_division=0)),
+            "recall": float(recall_score(y[test_idx], predictions, zero_division=0)),
+            "f1": float(f1_score(y[test_idx], predictions, zero_division=0)),
+            "pr_auc": float(average_precision_score(y[test_idx], probabilities)),
+            "roc_auc": float(roc_auc_score(y[test_idx], probabilities)),
+            "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
+        }
+
     metrics = {
-        "accuracy": float(accuracy_score(y[test_idx], predictions)),
-        "precision": float(precision_score(y[test_idx], predictions, zero_division=0)),
-        "recall": float(recall_score(y[test_idx], predictions, zero_division=0)),
-        "f1": float(f1_score(y[test_idx], predictions, zero_division=0)),
-        "pr_auc": float(average_precision_score(y[test_idx], probabilities)),
-        "roc_auc": float(roc_auc_score(y[test_idx], probabilities)),
-        "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
+        "majority_baseline": evaluate(baseline),
+        "random_forest": evaluate(model),
     }
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
