@@ -109,3 +109,25 @@ def test_missing_measurement_is_explicit_and_never_mapped_as_a_feature():
             source_id="gateway-1", observed_at="2026-01-01T10:00:00Z",
             measurements={"temperature_c": {"value": None, "unit": "Cel", "quality": "good"}},
         )
+
+
+def test_canonical_event_api_persists_and_deduplicates(tmp_path, monkeypatch):
+    monkeypatch.setattr("ainus.api.event_store", EventStore(tmp_path / "direct.sqlite3"))
+    payload = {
+        "event_id": "direct-event-1",
+        "organization_id": "org-direct",
+        "site_id": "site-direct",
+        "asset_id": "pump-01",
+        "source_id": "gateway-01",
+        "source_protocol": "opcua",
+        "observed_at": "2026-01-01T10:00:00Z",
+        "measurements": {
+            "temperature_c": {"value": 66.5, "unit": "Cel", "quality": "good"}
+        },
+    }
+    with TestClient(app) as client:
+        first = client.post("/api/events/ingest", json=payload)
+        second = client.post("/api/events/ingest", json=payload)
+    assert first.status_code == 200
+    assert first.json()["accepted"] is True
+    assert second.json()["duplicate"] is True
