@@ -80,11 +80,13 @@ def ingest_event(event: CanonicalSensorEvent):
 async def ingest_csv(request: Request, filename: str = "upload.csv"):
     if settings.environment != "demo":
         raise HTTPException(status_code=503, detail="Authenticated ingestion is not enabled yet.")
-    body = await request.body()
-    if len(body) > settings.max_csv_bytes:
-        raise HTTPException(status_code=413, detail="CSV upload exceeds configured size limit.")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > settings.max_csv_bytes:
+            raise HTTPException(status_code=413, detail="CSV upload exceeds configured size limit.")
+        body.extend(chunk)
     try:
-        csv_text = body.decode("utf-8-sig")
+        csv_text = bytes(body).decode("utf-8-sig")
         return import_csv_text(csv_text, event_store, filename[:255])
     except UnicodeDecodeError as error:
         raise HTTPException(status_code=400, detail="CSV must be UTF-8 encoded.") from error
