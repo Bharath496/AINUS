@@ -8,6 +8,7 @@ from .risk import assess_early_risk
 from .learning import build_learning_path
 from .feedback import FeedbackStore
 from .consent import ConsentStore
+from .knowledge_graph import GraphEdgeInput, KnowledgeGraphStore
 from .intelligence import (
     BehaviourObservation, EntityProfileInput, IntelligenceStore, LearningAttempt,
 )
@@ -16,6 +17,7 @@ router = APIRouter(prefix="/api/intelligence", tags=["unified-intelligence"])
 store = IntelligenceStore(settings.database_path)
 feedback_store = FeedbackStore(settings.database_path)
 consent_store = ConsentStore(settings.database_path)
+graph_store = KnowledgeGraphStore(settings.database_path)
 
 
 class ConsentReceiptInput(BaseModel):
@@ -162,7 +164,7 @@ def recommendation_feedback_summary(entity_type: str, entity_id: str, organizati
 @router.get("/privacy/export/{entity_type}/{entity_id}")
 def export_entity_data(entity_type: str, entity_id: str, organization_id: str):
     _require_demo()
-    return {**store.export_entity(organization_id, entity_type, entity_id), "feedback": feedback_store.export_entity(organization_id, entity_type, entity_id)}
+    return {**store.export_entity(organization_id, entity_type, entity_id), "feedback": feedback_store.export_entity(organization_id, entity_type, entity_id), "relationships": graph_store.neighborhood(organization_id, entity_type, entity_id)}
 
 
 @router.delete("/privacy/entity/{entity_type}/{entity_id}")
@@ -170,8 +172,9 @@ def delete_entity_data(entity_type: str, entity_id: str, organization_id: str):
     _require_demo()
     removed_feedback = feedback_store.delete_entity(organization_id, entity_type, entity_id)
     removed_consent = consent_store.delete_entity(organization_id, entity_type, entity_id)
+    removed_edges = graph_store.delete_entity(organization_id, entity_type, entity_id)
     removed = store.delete_entity(organization_id, entity_type, entity_id)
-    return {**removed, "deleted_feedback_records": removed_feedback, "deleted_consent_receipts": removed_consent,
+    return {**removed, "deleted_feedback_records": removed_feedback, "deleted_consent_receipts": removed_consent, "deleted_relationships": removed_edges,
             "notice": "Deletion is limited to this local intelligence store; verify cloud replicas and backups separately."}
 
 @router.post("/consent")
@@ -185,3 +188,20 @@ def consent_status(entity_type: str, entity_id: str, organization_id: str, purpo
     _require_demo()
     granted = consent_store.is_granted(organization_id, entity_type, entity_id, purpose)
     return {"entity_type": entity_type, "entity_id": entity_id, "purpose": purpose, "granted": granted}
+
+
+@router.post("/graph/edges")
+def add_relationship(item: GraphEdgeInput):
+    _require_demo()
+    try:
+        return graph_store.add_edge(item)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.get("/graph/neighborhood/{entity_type}/{entity_id}")
+def entity_neighborhood(entity_type: str, entity_id: str, organization_id: str, limit: int = 100):
+    _require_demo()
+    return {"organization_id": organization_id, "entity_type": entity_type,
+            "entity_id": entity_id,
+            "relationships": graph_store.neighborhood(organization_id, entity_type, entity_id, limit)}
