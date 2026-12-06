@@ -7,6 +7,7 @@ from .reasoning import build_recommendations
 from .risk import assess_early_risk
 from .learning import build_learning_path
 from .feedback import FeedbackStore
+from .consent import ConsentStore
 from .intelligence import (
     BehaviourObservation, EntityProfileInput, IntelligenceStore, LearningAttempt,
 )
@@ -14,7 +15,18 @@ from .intelligence import (
 router = APIRouter(prefix="/api/intelligence", tags=["unified-intelligence"])
 store = IntelligenceStore(settings.database_path)
 feedback_store = FeedbackStore(settings.database_path)
+consent_store = ConsentStore(settings.database_path)
 
+
+class ConsentReceiptInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    organization_id: str = Field(min_length=1, max_length=100)
+    entity_type: str = Field(pattern="^(individual|learner)$")
+    entity_id: str = Field(min_length=1, max_length=128)
+    purpose: str = Field(pattern="^(personalization|risk_assessment|learning_analytics)$")
+    policy_version: str = Field(min_length=1, max_length=40)
+    granted: bool
+    recorded_by: str = Field(min_length=1, max_length=128)
 
 class RecommendationFeedbackInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -26,6 +38,15 @@ class RecommendationFeedbackInput(BaseModel):
     reviewer_id: str = Field(min_length=1, max_length=128)
     notes: str = Field(default="", max_length=1000)
 
+
+def _require_personal_data_consent(item: BehaviourObservation) -> None:
+    if item.entity_type not in {"individual", "learner"}:
+        return
+    purpose = "learning_analytics" if item.entity_type == "learner" else "personalization"
+    if item.domain == "risk":
+        purpose = "risk_assessment"
+    if not consent_store.is_granted(item.organization_id, item.entity_type, item.entity_id, purpose):
+        raise HTTPException(status_code=403, detail=f"Current consent is required for purpose: {purpose}.")
 
 def _require_demo() -> None:
     if settings.environment != "demo":
@@ -64,6 +85,7 @@ def get_profile(entity_type: str, entity_id: str, organization_id: str):
 @router.post("/observations")
 def record_observation(item: BehaviourObservation):
     _require_demo()
+    _require_personal_data_consent(item)
     return store.observe(item)
 
 
@@ -76,6 +98,7 @@ def record_learning_attempt(item: LearningAttempt):
 @router.post("/assess")
 def assess_entity(item: BehaviourObservation):
     _require_demo()
+    _require_personal_data_consent(item)
     observation = store.observe(item)
     history = store.recent_observations(
         item.organization_id, item.entity_type, item.entity_id, item.domain, 100
@@ -149,3 +172,15 @@ def delete_entity_data(entity_type: str, entity_id: str, organization_id: str):
     removed = store.delete_entity(organization_id, entity_type, entity_id)
     return {**removed, "deleted_feedback_records": removed_feedback,
             "notice": "Deletion is limited to this local intelligence store; verify cloud replicas and backups separately."}
+
+@router.post("/consent")
+def record_consent(item: ConsentReceiptInput):
+    _require_demo()
+    return consent_store.record(item.model_dump())
+
+
+@router.get("/consent/{entity_type}/{entity_id}")
+def consent_status(entity_type: str, entity_id: str, organization_id: str, purpose: str):
+    _require_demo()
+    granted = consent_store.is_granted(organization_id, entity_type, entity_id, purpose)
+    return {"entity_type": entity_type, "entity_id": entity_id, "purpose": purpose, "granted": granted}
