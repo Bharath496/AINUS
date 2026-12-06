@@ -6,12 +6,25 @@ from .config import settings
 from .reasoning import build_recommendations
 from .risk import assess_early_risk
 from .learning import build_learning_path
+from .feedback import FeedbackStore
 from .intelligence import (
     BehaviourObservation, EntityProfileInput, IntelligenceStore, LearningAttempt,
 )
 
 router = APIRouter(prefix="/api/intelligence", tags=["unified-intelligence"])
 store = IntelligenceStore(settings.database_path)
+feedback_store = FeedbackStore(settings.database_path)
+
+
+class RecommendationFeedbackInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    organization_id: str = Field(min_length=1, max_length=100)
+    entity_type: str
+    entity_id: str = Field(min_length=1, max_length=128)
+    recommendation_code: str = Field(min_length=1, max_length=100)
+    outcome: str = Field(pattern="^(helpful|not_helpful|not_applicable)$")
+    reviewer_id: str = Field(min_length=1, max_length=128)
+    notes: str = Field(default="", max_length=1000)
 
 
 def _require_demo() -> None:
@@ -101,3 +114,30 @@ def adaptive_learning_path(item: LearningPathRequest):
         )
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.post("/feedback")
+def record_recommendation_feedback(item: RecommendationFeedbackInput):
+    _require_demo()
+    return feedback_store.record(item.model_dump())
+
+
+@router.get("/feedback/summary/{entity_type}/{entity_id}")
+def recommendation_feedback_summary(entity_type: str, entity_id: str, organization_id: str):
+    _require_demo()
+    return feedback_store.summary(organization_id, entity_type, entity_id)
+
+
+@router.get("/privacy/export/{entity_type}/{entity_id}")
+def export_entity_data(entity_type: str, entity_id: str, organization_id: str):
+    _require_demo()
+    return store.export_entity(organization_id, entity_type, entity_id)
+
+
+@router.delete("/privacy/entity/{entity_type}/{entity_id}")
+def delete_entity_data(entity_type: str, entity_id: str, organization_id: str):
+    _require_demo()
+    removed_feedback = feedback_store.delete_entity(organization_id, entity_type, entity_id)
+    removed = store.delete_entity(organization_id, entity_type, entity_id)
+    return {**removed, "deleted_feedback_records": removed_feedback,
+            "notice": "Deletion is limited to this local intelligence store; verify cloud replicas and backups separately."}
