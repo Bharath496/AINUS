@@ -300,9 +300,14 @@ class IntelligenceStore:
                 organization_id, entity_type, entity_id, domain, 500
             ))
         return {"profile": profile, "observations": observations}
-    def summary(self) -> dict:
+    def summary(self, organization_id: str | None = None) -> dict:
         with self._connection() as db:
-            profiles = db.execute("SELECT COUNT(*) AS n FROM intelligence_profiles").fetchone()["n"]
-            observations = db.execute("SELECT COUNT(*) AS n FROM intelligence_observations").fetchone()["n"]
-            skills = db.execute("SELECT COUNT(*) AS n FROM learner_mastery").fetchone()["n"]
+            if organization_id:
+                profiles = db.execute("SELECT COUNT(*) AS n FROM intelligence_profiles WHERE organization_id=?", (organization_id,)).fetchone()["n"]
+                observations = db.execute("SELECT COUNT(*) AS n FROM intelligence_observations WHERE organization_id=?", (organization_id,)).fetchone()["n"]
+                skills = db.execute("SELECT COUNT(*) AS n FROM learner_mastery WHERE organization_id=?", (organization_id,)).fetchone()["n"]
+            else:
+                profiles = db.execute("SELECT COUNT(*) AS n FROM intelligence_profiles").fetchone()["n"]
+                observations = db.execute("SELECT COUNT(*) AS n FROM intelligence_observations").fetchone()["n"]
+                skills = db.execute("SELECT COUNT(*) AS n FROM learner_mastery").fetchone()["n"]
         return {"profiles": int(profiles), "observations": int(observations), "learner_skill_records": int(skills)}
