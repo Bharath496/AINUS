@@ -11,6 +11,7 @@ import json
 import math
 import sqlite3
 from datetime import datetime, timezone
+from contextlib import contextmanager
 from pathlib import Path
 from statistics import median
 from typing import Literal
@@ -73,7 +74,7 @@ class IntelligenceStore:
     def __init__(self, database_path: str | Path):
         self.path = Path(database_path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS intelligence_profiles (
                 organization_id TEXT NOT NULL, entity_type TEXT NOT NULL,
                 entity_id TEXT NOT NULL, display_name TEXT NOT NULL,
@@ -108,10 +109,22 @@ class IntelligenceStore:
         db.execute("PRAGMA busy_timeout=30000")
         return db
 
+    @contextmanager
+    def _connection(self):
+        db = self._connect()
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
     def upsert_profile(self, item: EntityProfileInput) -> dict:
         now = datetime.now(timezone.utc).isoformat()
         attrs = json.dumps(item.attributes, sort_keys=True, separators=(",", ":"))
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute("""INSERT INTO intelligence_profiles
                 (organization_id, entity_type, entity_id, display_name,
                  attributes_json, created_at, updated_at)
@@ -125,7 +138,7 @@ class IntelligenceStore:
         return self.get_profile(item.organization_id, item.entity_type, item.entity_id)
 
     def get_profile(self, organization_id: str, entity_type: str, entity_id: str) -> dict | None:
-        with self._connect() as db:
+        with self._connection() as db:
             row = db.execute("""SELECT * FROM intelligence_profiles
                 WHERE organization_id=? AND entity_type=? AND entity_id=?""",
                 (organization_id, entity_type, entity_id)).fetchone()
@@ -146,7 +159,7 @@ class IntelligenceStore:
     def observe(self, item: BehaviourObservation) -> dict:
         features = json.dumps(item.features, sort_keys=True, separators=(",", ":"))
         context = json.dumps(item.context, sort_keys=True, separators=(",", ":"))
-        with self._connect() as db:
+        with self._connection() as db:
             cursor = db.execute("""INSERT OR IGNORE INTO intelligence_observations
                 (organization_id, entity_type, entity_id, domain, observation_id,
                  observed_at, features_json, context_json)
@@ -196,7 +209,7 @@ class IntelligenceStore:
 
     def record_learning_attempt(self, item: LearningAttempt) -> dict:
         now = datetime.now(timezone.utc).isoformat()
-        with self._connect() as db:
+        with self._connection() as db:
             row = db.execute("""SELECT attempts, correct_count, mastery
                 FROM learner_mastery WHERE organization_id=? AND learner_id=? AND skill_id=?""",
                 (item.organization_id, item.learner_id, item.skill_id)).fetchone()
@@ -232,7 +245,7 @@ class IntelligenceStore:
         }
 
     def summary(self) -> dict:
-        with self._connect() as db:
+        with self._connection() as db:
             profiles = db.execute("SELECT COUNT(*) AS n FROM intelligence_profiles").fetchone()["n"]
             observations = db.execute("SELECT COUNT(*) AS n FROM intelligence_observations").fetchone()["n"]
             skills = db.execute("SELECT COUNT(*) AS n FROM learner_mastery").fetchone()["n"]
