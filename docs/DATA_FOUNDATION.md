@@ -81,6 +81,8 @@ Neon is the selected zero-cost hosted PostgreSQL option for development. Current
 
 Set `AINUS_CLOUD_DATABASE_URL` to the pooled Neon connection string with `sslmode=require`. Install `pip install -e ".[cloud]"`, then run `python -m ainus.sync`. Never commit credentials. The cloud project must first be created by the account owner and its connection secret supplied. `GET /api/storage/stats` reports local outbox counts; it does not imply cloud connectivity unless configured and synchronized.
 
+Run `python -m ainus.backup --output-dir backups/local --keep 14` for a consistent local SQLite snapshot with an integrity check and SHA-256 manifest. Run `python -m ainus.cloud_backup --output-dir backups/cloud --keep 14` for a verified custom-format `pg_dump` of the cloud database; this requires PostgreSQL client tools and the direct (non-pooler) Neon connection string. These are manual commands that can be scheduled with the host operating system. Keep copies on a second independent device or storage service and test restoration. A local backup stored only on the same computer does not protect against loss of that computer.
+
 The cloud replica currently contains canonical events only. Import-batch audit metadata, feedback, user profiles and model artifacts are not replicated yet. This is an explicit scope boundary.
 
 ## 5. Reproducible benchmark
@@ -107,11 +109,14 @@ Synthetic smoke-test scores are only a software test. They are not industrial ev
 - scikit-learn documents `GroupShuffleSplit` as a group-aware split, with group identity kept together and a fixed `random_state` for reproducibility: https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.GroupShuffleSplit.html
 - OPC UA and MQTT integration design is covered in [INTEGRATION.md](INTEGRATION.md).
 
-## 6. Current limitations
+## 7. Current limitations
 
 - SQLite is single-node local persistence, not multi-tenant production storage.
+- The PostgreSQL replica currently stores canonical sensor events only; CSV import-batch audit metadata, feedback, profiles and model artifacts are not replicated.
+- Cloud sync is a manually scheduled command, not a continuously running daemon.
+- Neon Free does not provide a production backup SLA; separate backup scheduling and restore drills remain operational responsibilities.
 - API ingestion is demo-mode only and has no authentication or authorization.
 - The CSV format is strict and currently expects JSON measurements per row; source-specific CSV mapping is future work.
-- No schema evolution beyond v1.0 is implemented yet.
+- The canonical event contract currently supports v1.0; future event-schema versions need explicit compatibility migrations.
 - The benchmark is a single deterministic group holdout, not repeated nested cross-validation or a prospective industrial trial.
-- The current ML feature adapter is limited to five demo channels and does not convert arbitrary engineering units. Benchmark input adds a separate binary label field to the canonical event CSV; labels are not part of production sensor events.
+- The current ML feature adapter is limited to five demo channels and converts only an explicit allowlist of units; unsupported units are rejected. Benchmark input adds a separate binary label field to the canonical event CSV; labels are not part of production sensor events.
