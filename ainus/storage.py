@@ -17,7 +17,6 @@ class EventStore:
         connection = sqlite3.connect(self.database_path, timeout=30)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
-        connection.execute("PRAGMA journal_mode = WAL")
         return connection
 
     @contextmanager
@@ -91,15 +90,9 @@ class EventStore:
                  received_at, source_id, schema_version, quality, event_json)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
-                    event.event_id,
-                    event.organization_id,
-                    event.site_id,
-                    event.asset_id,
-                    event.observed_at.isoformat(),
-                    event.received_at.isoformat(),
-                    event.source_id,
-                    event.schema_version,
-                    event.quality,
+                    event.event_id, event.organization_id, event.site_id, event.asset_id,
+                    event.observed_at.isoformat(), event.received_at.isoformat(),
+                    event.source_id, event.schema_version, event.quality,
                     json.dumps(payload, separators=(",", ":"), sort_keys=True),
                 ),
             )
@@ -109,7 +102,7 @@ class EventStore:
         self, batch_id: str, organization_id: str, source_name: str,
         total_rows: int, accepted_rows: int, duplicate_rows: int, rejected_rows: int,
     ) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """INSERT INTO csv_import_batches
                 (batch_id, organization_id, source_name, total_rows, accepted_rows,
@@ -119,7 +112,7 @@ class EventStore:
             )
 
     def count_events(self, organization_id: str | None = None) -> int:
-        with self._connect() as connection:
+        with self._connection() as connection:
             if organization_id:
                 row = connection.execute(
                     "SELECT COUNT(*) AS count FROM sensor_events WHERE organization_id = ?",
@@ -131,7 +124,7 @@ class EventStore:
 
     def list_events(self, organization_id: str, limit: int = 100) -> list[dict]:
         bounded_limit = max(1, min(limit, 1000))
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 """SELECT event_json FROM sensor_events
                 WHERE organization_id = ? ORDER BY observed_at DESC, id DESC LIMIT ?""",
