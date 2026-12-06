@@ -1,7 +1,7 @@
 # Security, privacy and operational safety
 
 ## Current status
-The MVP is a local synthetic-data demonstration. It has no authentication, durable database, tenant authorization, encryption-at-rest configuration or production secrets management. Do not expose it to the public internet with confidential data.
+The MVP is a local synthetic-data demonstration with durable SQLite event and inference storage and optional PostgreSQL replication. It still has no authentication, server-enforced tenant authorization, production encryption/key management or production secrets management. Do not expose it to the public internet or submit confidential plant data.
 
 ## Required before real data
 - Authenticate users and services; enforce organization scope server-side.
