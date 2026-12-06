@@ -1,11 +1,15 @@
 from fastapi.testclient import TestClient
 
 from ainus.api import app, encode_sse
+from ainus import auth
 from ainus.config import Settings
 from ainus.storage import EventStore
 
 
-def test_health_and_assets():
+def test_health_and_assets(monkeypatch):
+    demo_settings = Settings(environment="demo")
+    monkeypatch.setattr("ainus.api.settings", demo_settings)
+    monkeypatch.setattr(auth, "settings", demo_settings)
     with TestClient(app) as client:
         health = client.get("/api/health")
         assert health.status_code == 200
@@ -13,7 +17,10 @@ def test_health_and_assets():
         assert client.get("/api/assets").json()["assets"]
 
 
-def test_prediction_endpoint():
+def test_prediction_endpoint(monkeypatch):
+    demo_settings = Settings(environment="demo")
+    monkeypatch.setattr("ainus.api.settings", demo_settings)
+    monkeypatch.setattr(auth, "settings", demo_settings)
     payload = {
         "organization_id": "demo-factory",
         "asset_id": "api-test",
@@ -38,10 +45,9 @@ def test_feedback_not_automatically_a_label(tmp_path, monkeypatch):
         "notes": "Reviewed by technician",
     }
     store = EventStore(tmp_path / "feedback.sqlite3")
-    monkeypatch.setattr(
-        "ainus.api.settings",
-        Settings(environment="demo", database_path=str(tmp_path / "feedback.sqlite3")),
-    )
+    demo_settings = Settings(environment="demo", database_path=str(tmp_path / "feedback.sqlite3"))
+    monkeypatch.setattr("ainus.api.settings", demo_settings)
+    monkeypatch.setattr(auth, "settings", demo_settings)
     monkeypatch.setattr("ainus.api.event_store", store)
     with TestClient(app) as client:
         response = client.post("/api/feedback", json=payload)
@@ -50,7 +56,10 @@ def test_feedback_not_automatically_a_label(tmp_path, monkeypatch):
         assert store.count_feedback("demo-factory") == 1
 
 
-def test_event_stream_rejects_unknown_roles():
+def test_event_stream_rejects_unknown_roles(monkeypatch):
+    demo_settings = Settings(environment="demo")
+    monkeypatch.setattr("ainus.api.settings", demo_settings)
+    monkeypatch.setattr(auth, "settings", demo_settings)
     with TestClient(app) as client:
         response = client.get("/api/events?user_role=administrator")
         assert response.status_code == 422
