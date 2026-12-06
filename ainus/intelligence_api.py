@@ -162,15 +162,16 @@ def recommendation_feedback_summary(entity_type: str, entity_id: str, organizati
 @router.get("/privacy/export/{entity_type}/{entity_id}")
 def export_entity_data(entity_type: str, entity_id: str, organization_id: str):
     _require_demo()
-    return store.export_entity(organization_id, entity_type, entity_id)
+    return {**store.export_entity(organization_id, entity_type, entity_id), "feedback": feedback_store.export_entity(organization_id, entity_type, entity_id)}
 
 
 @router.delete("/privacy/entity/{entity_type}/{entity_id}")
 def delete_entity_data(entity_type: str, entity_id: str, organization_id: str):
     _require_demo()
     removed_feedback = feedback_store.delete_entity(organization_id, entity_type, entity_id)
+    removed_consent = consent_store.delete_entity(organization_id, entity_type, entity_id)
     removed = store.delete_entity(organization_id, entity_type, entity_id)
-    return {**removed, "deleted_feedback_records": removed_feedback,
+    return {**removed, "deleted_feedback_records": removed_feedback, "deleted_consent_receipts": removed_consent,
             "notice": "Deletion is limited to this local intelligence store; verify cloud replicas and backups separately."}
 
 @router.post("/consent")
