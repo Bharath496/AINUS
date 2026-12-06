@@ -8,7 +8,6 @@ from __future__ import annotations
 import csv
 import hashlib
 from collections import defaultdict
-from itertools import count
 from pathlib import Path
 from typing import Iterable
 
