@@ -13,6 +13,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --check ainus/web/app.js
       - run: pip install -e ".[dev,cloud,mqtt]"
       - run: ruff check --select F,E4,E9 ainus tests
       - run: pytest -q
