@@ -58,6 +58,13 @@ class FeedbackStore:
         return {"helpful": counts.get("helpful", 0), "not_helpful": counts.get("not_helpful", 0),
                 "not_applicable": counts.get("not_applicable", 0), "feedback_is_not_ground_truth": True}
 
+    def export_entity(self, organization_id: str, entity_type: str, entity_id: str) -> list[dict]:
+        with self._connection() as db:
+            rows = db.execute("""SELECT recommendation_code, outcome, reviewer_id, notes, created_at
+                FROM recommendation_feedback WHERE organization_id=? AND entity_type=? AND entity_id=?
+                ORDER BY created_at""", (organization_id, entity_type, entity_id)).fetchall()
+        return [dict(row) for row in rows]
+
     def delete_entity(self, organization_id: str, entity_type: str, entity_id: str) -> int:
         with self._connection() as db:
             cursor = db.execute("""DELETE FROM recommendation_feedback
