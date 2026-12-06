@@ -51,3 +51,38 @@ def test_mqtt_requires_tls_broker_url(tmp_path):
             "ainus-test",
             EventStore(tmp_path / "mqtt.sqlite3"),
         )
+
+
+
+def test_invalid_mqtt_payload_can_be_audited_without_storing_raw_content(tmp_path):
+    store = EventStore(tmp_path / "mqtt-dlq.sqlite3")
+    payload = b"not-json-secret-payload"
+    store.record_mqtt_rejection(
+        "ainus/v1/organizations/org-a/sites/site-a/assets/motor-a/events",
+        payload,
+        "invalid JSON",
+    )
+    assert store.count_mqtt_rejections() == 1
+    import sqlite3
+
+    connection = sqlite3.connect(store.database_path)
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(mqtt_rejections)")}
+    row = connection.execute(
+        "SELECT payload_sha256, payload_size_bytes, error FROM mqtt_rejections"
+    ).fetchone()
+    connection.close()
+    assert "payload" not in columns
+    assert row[1] == len(payload)
+    assert row[2] == "invalid JSON"
+
+
+def test_mqtt_payload_size_limit_is_enforced(tmp_path, monkeypatch):
+    import ainus.mqtt_ingest as mqtt_ingest
+
+    monkeypatch.setattr(mqtt_ingest, "MAX_PAYLOAD_BYTES", 4)
+    with pytest.raises(ValueError, match="maximum size"):
+        persist_mqtt_message(
+            "ainus/v1/organizations/org-a/sites/site-a/assets/motor-a/events",
+            b"12345",
+            EventStore(tmp_path / "mqtt-limit.sqlite3"),
+        )
