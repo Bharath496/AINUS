@@ -19,7 +19,7 @@ UserRole = Literal["operator", "technician", "maintenance_manager", "plant_manag
 
 def encode_sse(payload: dict) -> str:
     """Serialize one Server-Sent Event with the required blank-line terminator."""
-    return f"data: {json.dumps(payload)}\\n\\n"
+    return f"data: {json.dumps(payload)}\n\n"
 
 
 @asynccontextmanager
