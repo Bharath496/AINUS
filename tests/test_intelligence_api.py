@@ -12,6 +12,8 @@ def test_personal_assessment_requires_consent_and_returns_explainable_outputs(tm
     monkeypatch.setattr(intelligence_api, "store", IntelligenceStore(tmp_path / "intel.sqlite3"))
     monkeypatch.setattr(intelligence_api, "consent_store", ConsentStore(tmp_path / "intel.sqlite3"))
     monkeypatch.setattr(intelligence_api, "feedback_store", FeedbackStore(tmp_path / "intel.sqlite3"))
+    from ainus.recommendation_store import RecommendationStore
+    monkeypatch.setattr(intelligence_api, "recommendation_store", RecommendationStore(tmp_path / "intel.sqlite3"))
     client = TestClient(app)
     observation = {
         "organization_id": "org-api", "entity_type": "individual", "entity_id": "person-api",
@@ -31,6 +33,7 @@ def test_personal_assessment_requires_consent_and_returns_explainable_outputs(tm
     payload = accepted.json()
     assert payload["human_review_required"] is True
     assert payload["recommendation_engine"]["feedback_used_as_training_label"] is False
+    assert payload["recommendation_lineage"]["recommendation_run_id"] > 0
 
 
 def test_adaptive_learning_path_api_uses_learner_mastery(tmp_path, monkeypatch):
