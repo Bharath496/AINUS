@@ -85,6 +85,9 @@ The current `SensorObservation` schema is a demo inference payload, not yet this
 
 ## Security and safety controls
 
+- Use NIST SP 800-82 Rev. 3 as a baseline reference for OT-specific security safeguards; review the Rev. 4 initial public draft separately and do not treat a draft as a finalized standard.
+- Align condition-monitoring information processing and presentation with the applicable parts of ISO 13374; verify the licensed standard text before claiming conformance.
+
 - Apply network segmentation and risk-based zones/conduits consistent with the site's industrial cybersecurity program and applicable ISA/IEC 62443 guidance.
 - Inbound integration is read-only. No PLC, SCADA, safety-instrumented-system or actuator write access.
 - Keep credentials in a secrets manager, rotate them, and scope them per source/site.
@@ -94,6 +97,8 @@ The current `SensorObservation` schema is a demo inference payload, not yet this
 
 References:
 - ISA/IEC 62443 series: https://www.isa.org/standards-and-publications/isa-standards/isa-iec-62443-series
+- NIST SP 800-82 Rev. 3: https://csrc.nist.gov/pubs/sp/800/82/r3/final
+- ISO 13374-1: https://www.iso.org/standard/21832.html
 - NIST AI RMF: https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-ai-rmf-10
 
 ## Implementation sequence
