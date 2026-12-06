@@ -1,0 +1,107 @@
+# AINUS event data foundation
+
+## 1. Canonical sensor event v1.0
+
+The source-neutral contract is implemented in `ainus/event_schema.py`. One event represents one asset observation at one source timestamp and can carry multiple named measurements.
+
+Required identity and provenance:
+- `event_id`: stable source event identifier; unique within an organization.
+- `organization_id`, `site_id`, `asset_id`: ownership and asset hierarchy.
+- `source_id`, `source_protocol`, optional `source_event_id`: ingestion provenance.
+- `observed_at`: source timestamp with explicit timezone/UTC offset; normalized to UTC.
+- `received_at`: ingestion timestamp.
+- `schema_version`: currently `1.0`.
+- `sequence_number`: optional source sequence.
+- `quality`: good, uncertain, bad, stale or missing.
+
+Each measurement has a numeric finite value, unit, optional sensor ID and its own quality flag. Measurements are a dictionary keyed by stable channel names, not a fixed set of five columns. Operating context and bounded scalar metadata are separate from sensor measurements.
+
+Example:
+```json
+{
+  "schema_version": "1.0",
+  "event_id": "evt-0001",
+  "organization_id": "demo-factory",
+  "site_id": "site-a",
+  "asset_id": "motor-01",
+  "source_id": "gateway-01",
+  "source_protocol": "opcua",
+  "observed_at": "2026-01-01T10:00:00Z",
+  "sequence_number": 42,
+  "quality": "good",
+  "measurements": {
+    "temperature_c": {"value": 68.2, "unit": "Cel", "sensor_id": "temp-01", "quality": "good"},
+    "vibration_mm_s": {"value": 0.31, "unit": "mm/s", "sensor_id": "vib-01", "quality": "good"}
+  },
+  "operating_context": {"load_pct": 72.0, "mode": "production"}
+}
+```
+
+The canonical event is deliberately wider than the current model. The existing demo model adapter recognizes temperature, vibration, pressure, current and operating-hours channels. Missing channels are not fabricated. Unit conversion and per-machine feature mapping must be explicitly configured before using other source datasets for model inference.
+
+## 2. CSV ingestion
+
+The first importer accepts one event per row with a `measurements_json` cell containing the JSON object shown above. Required columns:
+
+`event_id, organization_id, site_id, asset_id, source_id, observed_at, measurements_json`
+
+Optional columns: `source_protocol, source_event_id, sequence_number, quality`.
+
+A CSV batch must contain exactly one organization. Rows are parsed and validated before persistence; mixed-organization batches are rejected before any event is written. Valid rows are committed in one SQLite transaction. Repeated `(organization_id, event_id)` pairs are idempotent and counted as duplicates. Invalid rows are returned with line numbers; the importer does not silently coerce malformed readings to zero.
+
+The demo API accepts a raw UTF-8 CSV request body:
+
+```bash
+curl --data-binary @examples/canonical_sensor_events.csv \
+  -H "Content-Type: text/csv" \
+  "http://127.0.0.1:8000/api/ingest/csv?filename=canonical_sensor_events.csv"
+```
+
+The upload is limited by `AINUS_MAX_CSV_BYTES` (default 10 MiB). The current endpoint is intentionally enabled only in demo mode because authentication and tenant authorization are not yet implemented. Do not expose it to the public internet or upload confidential plant data.
+
+## 3. Durable storage
+
+The first durable backend is SQLite using Python's standard library. Database path is configured with `AINUS_DATABASE_PATH`, default `data/ainus.sqlite3`. It has:
+- versioned schema migrations;
+- sensor event records with the complete canonical JSON payload;
+- uniqueness on `(organization_id, event_id)`;
+- indexes for organization/asset/time and organization/site/time;
+- CSV import-batch accounting;
+- transactional batch writes and restart persistence.
+
+Docker Compose mounts a named volume at `/app/data`, so the SQLite database survives container replacement. Back up the volume and test restores before relying on it.
+
+SQLite is the correct zero-cost local starting point, not the final multi-tenant production database. Before concurrent multi-site production ingestion, migrate the storage interface to PostgreSQL (and evaluate TimescaleDB for high-volume time-series retention). Add authenticated organization resolution, row-level tenant authorization, encryption, retention/deletion policies, backup/restore and audit controls before real plant data is accepted. Caller-supplied organization IDs are identifiers, not proof of authorization.
+
+## 4. Reproducible benchmark
+
+The labelled benchmark pipeline is `ainus/ml/benchmark.py`. Its input CSV requires:
+
+`asset_id, observed_at, temperature, vibration, pressure, current, operating_hours, fault_label`
+
+The split uses scikit-learn `GroupShuffleSplit` grouped by `asset_id`; all rows from a held-out asset stay out of training. A fixed random seed, feature list, dataset SHA-256, code revision, train/test asset lists and metrics are written to `benchmark_report.json`. A majority-class baseline is reported beside the Random Forest model. Metrics include precision, recall, F1, PR-AUC, ROC-AUC and the confusion matrix.
+
+Generate an explicitly synthetic smoke-test dataset and run the benchmark:
+
+```bash
+python -m ainus.ml.generate_benchmark_data --output data/synthetic_benchmark.csv --seed 42
+python -m ainus.ml.benchmark --csv data/synthetic_benchmark.csv --output artifacts/benchmark --seed 42
+```
+
+Synthetic smoke-test scores are only a software test. They are not industrial evidence. For real experiments, record the dataset licence, version, checksum, sensor units, asset identity, label provenance and maintenance-event definition. Keep assets and time windows separated; do not randomly split overlapping windows from the same physical machine across train and test. Tune thresholds on validation data and keep a final untouched holdout.
+
+## 5. Research and implementation references
+
+- Pandera's documentation describes explicit dataframe schema and data-level validation for scientific and production data pipelines: https://pandera.readthedocs.io/en/stable/
+- DuckDB documents explicit CSV and Parquet ingestion paths; it remains an option for offline analytics, not the transactional event store in this implementation: https://duckdb.org/docs/current/clients/python/data_ingestion
+- scikit-learn documents `GroupShuffleSplit` as a group-aware split, with group identity kept together and a fixed `random_state` for reproducibility: https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.GroupShuffleSplit.html
+- OPC UA and MQTT integration design is covered in [INTEGRATION.md](INTEGRATION.md).
+
+## 6. Current limitations
+
+- SQLite is single-node local persistence, not multi-tenant production storage.
+- API ingestion is demo-mode only and has no authentication or authorization.
+- The CSV format is strict and currently expects JSON measurements per row; source-specific CSV mapping is future work.
+- No schema evolution beyond v1.0 is implemented yet.
+- The benchmark is a single deterministic group holdout, not repeated nested cross-validation or a prospective industrial trial.
+- The current ML feature adapter is limited to five demo channels and does not convert arbitrary engineering units.
