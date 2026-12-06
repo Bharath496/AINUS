@@ -14,6 +14,7 @@ AINUS is delivered in verifiable stages. A checkbox means the code exists and ha
 ## Stage 1 — Data foundation and evaluation
 - [x] Canonical sensor event schema v1.0 with source, tenant/site/asset identity, UTC timestamps and quality
 - [x] SQLite durable event storage, migrations, idempotency, indexes and atomic batch persistence
+- [x] Durable human feedback capture with explicit no-auto-training-label boundary
 - [x] Strict CSV ingestion with row validation and duplicate detection
 - [x] Reproducible asset-held-out synthetic benchmark and dataset provenance report
 - [x] PostgreSQL cloud replica adapter and retryable SQLite outbox sync (requires a user-provisioned database)
