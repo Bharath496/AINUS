@@ -65,13 +65,14 @@ def test_stored_prediction_endpoint_returns_persisted_result(tmp_path, monkeypat
         )
         second = client.post(
             f"/api/events/{item.event_id}/predict",
-            params={"organization_id": item.organization_id},
+            params={"organization_id": item.organization_id, "user_role": "technician"},
         )
 
     assert first.status_code == second.status_code == 200
     assert first.json()["cached"] is False
     assert second.json()["cached"] is True
     assert first.json()["inference_run_id"] == second.json()["inference_run_id"]
+    assert any("Technician view" in action for action in second.json()["prediction"]["recommended_actions"])
     assert store.count_inference_runs(item.organization_id) == 1
 
 
