@@ -4,7 +4,7 @@ from ainus.knowledge_graph import GraphEdgeInput, KnowledgeGraphStore
 def test_graph_edges_are_tenant_scoped_and_idempotent(tmp_path):
     store = KnowledgeGraphStore(tmp_path / "graph.sqlite3")
     edge = GraphEdgeInput(
-        organization_id="org-a", source_type="technician" if False else "individual",
+        organization_id="org-a", source_type="individual",
         source_id="person-1", relation="maintains", target_type="asset", target_id="motor-1",
         provenance="approved maintenance assignment",
     )
