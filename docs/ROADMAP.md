@@ -62,7 +62,9 @@ AINUS is developed in eight gated stages. A stage is complete only when implemen
 ## 7. Real-world validation
 - [x] Synthetic smoke-test benchmark and data provenance boundary
 - [x] Candidate CC BY 4.0 activity and learning-analytics datasets catalogued with license cautions
-- [ ] Download, checksum, ingest and validate licensed datasets for each target domain
+- [x] Add source-specific OULAD and HARTH CSV adapters, schema validation and SHA-256 utilities (raw files remain user-provided)
+- [x] Add deterministic learner/subject group-holdout split utility and baseline classification metrics
+- [ ] Download, checksum and ingest authorized real dataset files; record actual source versions and checksums
 - [ ] Entity/group and temporal holdout evaluation
 - [ ] Calibration, confidence intervals, subgroup and domain-shift analysis
 - [ ] Reproducibility, independent review and partner pilot acceptance
