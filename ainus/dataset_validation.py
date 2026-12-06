@@ -238,3 +238,124 @@ def evaluate_grouped_random_forest(
             ) / len(y_test)
             result["score_notice"] = "Random-forest scores are not assumed calibrated; Brier score alone does not establish calibration."
     return result
+
+
+HYDRAULIC_CHANNELS = (
+    "PS1", "PS2", "PS3", "PS4", "PS5", "PS6", "EPS1",
+    "FS1", "FS2", "TS1", "TS2", "TS3", "TS4", "VS1", "CE", "CP", "SE",
+)
+
+
+def _signal_summary(values: list[float]) -> dict[str, float]:
+    if not values:
+        raise ValueError("Hydraulic sensor cycle contains no samples")
+    mean = sum(values) / len(values)
+    variance = sum((value - mean) ** 2 for value in values) / len(values)
+    return {
+        "mean": mean, "std": variance ** 0.5, "min": min(values),
+        "max": max(values),
+        "rms": (sum(value * value for value in values) / len(values)) ** 0.5,
+        "delta": values[-1] - values[0],
+    }
+
+
+def load_hydraulic_examples(data_dir: str | Path, *, stable_only: bool = True) -> list[dict]:
+    """Load UCI hydraulic test-rig cycle files and derive per-channel summaries."""
+    root = Path(data_dir)
+    profile_path = root / "profile.txt"
+    if not profile_path.is_file():
+        raise FileNotFoundError(profile_path)
+    fields = ("cooler_condition", "valve_condition", "pump_leakage",
+              "accumulator_pressure", "stable_flag")
+    with profile_path.open("r", encoding="utf-8-sig", newline="") as stream:
+        profiles = []
+        for index, row in enumerate(csv.reader(stream, delimiter="\\t")):
+            if len(row) < 5:
+                raise ValueError(f"profile.txt cycle {index} has fewer than five target fields")
+            try:
+                profiles.append(dict(zip(fields, (float(value) for value in row[:5]))))
+            except ValueError as error:
+                raise ValueError(f"profile.txt cycle {index} has non-numeric targets") from error
+
+    examples = [{"cycle_index": i, "targets": target, "features": {}}
+                for i, target in enumerate(profiles)]
+    for channel in HYDRAULIC_CHANNELS:
+        path = root / f"{channel}.txt"
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        with path.open("r", encoding="utf-8-sig", newline="") as stream:
+            count = 0
+            for count, row in enumerate(csv.reader(stream, delimiter="\\t"), start=1):
+                if count > len(examples):
+                    raise ValueError(f"{channel}.txt contains more cycles than profile.txt")
+                try:
+                    summary = _signal_summary([float(value) for value in row if value.strip()])
+                except ValueError as error:
+                    raise ValueError(f"Invalid numeric sample in {channel}.txt cycle {count - 1}") from error
+                for metric, value in summary.items():
+                    examples[count - 1]["features"][f"{channel}_{metric}"] = value
+            if count != len(examples):
+                raise ValueError(f"{channel}.txt has {count} cycles; profile.txt has {len(examples)}")
+
+    selected = []
+    for item in examples:
+        if stable_only and int(item["targets"]["stable_flag"]) != 1:
+            continue
+        item["label"] = int(item["targets"]["valve_condition"])
+        selected.append(item)
+    if not selected:
+        raise ValueError("No hydraulic cycles remain after stable-cycle filtering")
+    return selected
+
+
+def temporal_holdout_split(examples: list[dict], *, test_fraction: float = 0.2):
+    """Use later cycle indices only for test; never randomly shuffle temporal rows."""
+    if not 0 < test_fraction < 1 or len(examples) < 2:
+        raise ValueError("A valid test fraction and at least two cycles are required")
+    ordered = sorted(examples, key=lambda row: int(row["cycle_index"]))
+    n_test = max(1, min(len(ordered) - 1, round(len(ordered) * test_fraction)))
+    return ordered[:-n_test], ordered[-n_test:]
+
+
+def evaluate_temporal_random_forest(
+    examples: list[dict], *, feature_keys: list[str], random_state: int = 42,
+    test_fraction: float = 0.2,
+) -> dict:
+    """Evaluate valve-condition classification on a strictly later cycle holdout."""
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.metrics import (
+        accuracy_score, balanced_accuracy_score, classification_report,
+        confusion_matrix, f1_score,
+    )
+    train, test = temporal_holdout_split(examples, test_fraction=test_fraction)
+    x_train = [[row["features"][key] for key in feature_keys] for row in train]
+    x_test = [[row["features"][key] for key in feature_keys] for row in test]
+    y_train = [row["label"] for row in train]
+    y_test = [row["label"] for row in test]
+    if len(set(y_train)) < 2:
+        raise ValueError("Training partition must contain at least two target classes")
+    model = RandomForestClassifier(
+        n_estimators=200, min_samples_leaf=2, class_weight="balanced_subsample",
+        random_state=random_state, n_jobs=-1,
+    )
+    model.fit(x_train, y_train)
+    predictions = model.predict(x_test).tolist()
+    labels = sorted(set(y_train).union(y_test))
+    return {
+        "train_rows": len(train), "test_rows": len(test),
+        "train_cycle_range": [train[0]["cycle_index"], train[-1]["cycle_index"]],
+        "test_cycle_range": [test[0]["cycle_index"], test[-1]["cycle_index"]],
+        "temporal_order_preserved": train[-1]["cycle_index"] < test[0]["cycle_index"],
+        "target": "valve_condition_percent", "features": feature_keys,
+        "accuracy": float(accuracy_score(y_test, predictions)),
+        "balanced_accuracy": float(balanced_accuracy_score(y_test, predictions)),
+        "macro_f1": float(f1_score(y_test, predictions, average="macro", zero_division=0)),
+        "confusion_matrix": confusion_matrix(y_test, predictions, labels=labels).tolist(),
+        "class_labels": labels,
+        "classification_report": classification_report(
+            y_test, predictions, labels=labels, output_dict=True, zero_division=0
+        ),
+        "model": "RandomForestClassifier(n_estimators=200,min_samples_leaf=2,class_weight=balanced_subsample)",
+        "random_state": random_state,
+        "interpretation": "One chronological holdout on a laboratory test rig is not independent site or machine validation.",
+    }
