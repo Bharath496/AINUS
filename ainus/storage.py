@@ -23,6 +23,7 @@ class EventStore:
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA synchronous = FULL")
         connection.execute("PRAGMA busy_timeout = 30000")
+        return connection
 
     @contextmanager
     def _connection(self):
