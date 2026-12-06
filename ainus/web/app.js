@@ -137,7 +137,7 @@ async function runLearningDemo() {
   if (!response.ok) throw new Error(result.detail || "Learning path failed");
   return result;
 }
-async function runLab(buttonId, runner, label) {
+async function runLab(runner, label) {
   const buttons = ["demo-personal", "demo-risk", "demo-learning"].map((id) => $(id));
   buttons.forEach((button) => { button.disabled = true; });
   $("lab-output").textContent = label + ": running synthetic scenario…";
@@ -169,9 +169,9 @@ async function start() {
 
   $("role-select").addEventListener("change", connectStream);
   $("csv-import").addEventListener("click", importCsv);
-  $("demo-personal").addEventListener("click", () => runLab("demo-personal", runPersonalDemo, "Personal intelligence"));
-  $("demo-risk").addEventListener("click", () => runLab("demo-risk", runRiskDemo, "Early-risk screening"));
-  $("demo-learning").addEventListener("click", () => runLab("demo-learning", runLearningDemo, "Adaptive learning"));
+  $("demo-personal").addEventListener("click", () => runLab(runPersonalDemo, "Personal intelligence"));
+  $("demo-risk").addEventListener("click", () => runLab(runRiskDemo, "Early-risk screening"));
+  $("demo-learning").addEventListener("click", () => runLab(runLearningDemo, "Adaptive learning"));
   connectStream();
 }
 
