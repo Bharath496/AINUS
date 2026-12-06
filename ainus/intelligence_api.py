@@ -155,6 +155,8 @@ def record_learning_attempt(item: LearningAttempt):
 @router.post("/assess")
 def assess_entity(item: BehaviourObservation):
     _require_demo("org_admin", "platform_admin", "operator", "technician", "educator")
+    _require_entity(item.organization_id, item.entity_type, item.entity_id,
+                    "operator", "technician", "educator")
     _require_personal_data_consent(item)
     observation = store.observe(item)
     history = store.recent_observations(
@@ -225,6 +227,8 @@ def adaptive_learning_path(item: LearningPathRequest):
 @router.post("/feedback")
 def record_recommendation_feedback(item: RecommendationFeedbackInput):
     _require_demo("org_admin", "platform_admin", "operator", "technician", "educator")
+    _require_entity(item.organization_id, item.entity_type, item.entity_id,
+                    "operator", "technician", "educator")
     result = feedback_store.record(item.model_dump())
     _record_domain_audit("FEEDBACK", item.organization_id,
                          f"{item.entity_type}/{item.entity_id}/{item.recommendation_code}")
@@ -234,6 +238,7 @@ def record_recommendation_feedback(item: RecommendationFeedbackInput):
 @router.get("/feedback/summary/{entity_type}/{entity_id}")
 def recommendation_feedback_summary(entity_type: str, entity_id: str, organization_id: str):
     _require_demo("org_admin", "platform_admin", "technician", "educator")
+    _require_entity(organization_id, entity_type, entity_id, "technician", "educator")
     return feedback_store.summary(organization_id, entity_type, entity_id)
 
 
@@ -291,6 +296,7 @@ def add_relationship(item: GraphEdgeInput):
 @router.get("/graph/neighborhood/{entity_type}/{entity_id}")
 def entity_neighborhood(entity_type: str, entity_id: str, organization_id: str, limit: int = 100):
     _require_demo("org_admin", "platform_admin", "operator", "technician", "educator")
+    _require_entity(organization_id, entity_type, entity_id, "operator", "technician", "educator")
     return {"organization_id": organization_id, "entity_type": entity_type,
             "entity_id": entity_id,
             "relationships": graph_store.neighborhood(organization_id, entity_type, entity_id, limit)}
@@ -298,4 +304,5 @@ def entity_neighborhood(entity_type: str, entity_id: str, organization_id: str, 
 @router.get("/recommendations/history/{entity_type}/{entity_id}")
 def recommendation_history(entity_type: str, entity_id: str, organization_id: str, limit: int = 50):
     _require_demo("org_admin", "platform_admin", "operator", "technician", "educator")
+    _require_entity(organization_id, entity_type, entity_id, "operator", "technician", "educator")
     return {"organization_id": organization_id, "runs": recommendation_store.list_runs(organization_id, entity_type, entity_id, limit)}
