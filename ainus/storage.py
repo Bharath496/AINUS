@@ -353,6 +353,27 @@ class EventStore:
             "prediction": json.loads(row["prediction_json"]),
         }
 
+    def list_inference_runs(self, organization_id: str, limit: int = 100) -> list[dict]:
+        bounded_limit = max(1, min(limit, 500))
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT id, event_id, asset_id, model_version, prediction_json, created_at
+                FROM inference_runs WHERE organization_id = ?
+                ORDER BY created_at DESC, id DESC LIMIT ?""",
+                (organization_id, bounded_limit),
+            ).fetchall()
+        return [
+            {
+                "run_id": int(row["id"]),
+                "event_id": row["event_id"],
+                "asset_id": row["asset_id"],
+                "model_version": row["model_version"],
+                "created_at": row["created_at"],
+                "prediction": json.loads(row["prediction_json"]),
+            }
+            for row in rows
+        ]
+
     def list_unpredicted_events(
         self, organization_id: str, model_version: str, limit: int = 100,
     ) -> list[dict]:
