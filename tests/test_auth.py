@@ -90,3 +90,26 @@ def test_oidc_middleware_rejects_cross_tenant_query_and_missing_bearer(monkeypat
               "target_type": "asset", "target_id": "asset-1"},
     )
     assert role_denied.status_code == 403
+
+
+def test_authenticated_same_tenant_json_body_reaches_consent_endpoint(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from ainus.api import app
+    from ainus import intelligence_api
+    from ainus.consent import ConsentStore
+
+    monkeypatch.setattr(auth, "settings", SimpleNamespace(environment="production"))
+    monkeypatch.setattr(auth, "verify_bearer_token", lambda token: auth.VerifiedIdentity(
+        subject="admin-1", organization_id="org-allowed", roles=("org_admin",)
+    ))
+    monkeypatch.setattr(intelligence_api, "consent_store", ConsentStore(tmp_path / "consent.sqlite3"))
+    client = TestClient(app)
+    response = client.post(
+        "/api/intelligence/consent",
+        headers={"Authorization": "Bearer valid-test-token"},
+        json={"organization_id": "org-allowed", "entity_type": "individual",
+              "entity_id": "person-1", "purpose": "personalization",
+              "policy_version": "v1", "granted": True, "recorded_by": "admin-1"},
+    )
+    assert response.status_code == 200
+    assert response.json()["granted"] is True
