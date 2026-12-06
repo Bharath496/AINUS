@@ -39,6 +39,15 @@ def run_benchmark(csv_path: str | Path, output_dir: str | Path, seed: int = 42) 
     ]
     if not rows:
         raise ValueError("No complete benchmark rows remain after required-field filtering")
+    parsed_times = []
+    for row_number, row in enumerate(rows, start=2):
+        try:
+            observed_at = datetime.fromisoformat(row["observed_at"].replace("Z", "+00:00"))
+            if observed_at.tzinfo is None or observed_at.utcoffset() is None:
+                raise ValueError("timestamp has no timezone")
+            parsed_times.append(observed_at.astimezone(timezone.utc).timestamp())
+        except ValueError as error:
+            raise ValueError(f"Invalid observed_at timestamp on benchmark row {row_number}: {error}") from error
     try:
         x = np.asarray([[float(row[name]) for name in FEATURES] for row in rows], dtype=float)
         y = np.asarray([int(row["fault_label"]) for row in rows], dtype=int)
@@ -52,7 +61,7 @@ def run_benchmark(csv_path: str | Path, output_dir: str | Path, seed: int = 42) 
     if len(np.unique(groups)) < 2:
         raise ValueError("At least two distinct assets are required for asset-held-out evaluation")
 
-    order = sorted(range(len(rows)), key=lambda i: (groups[i], rows[i]["observed_at"], i))
+    order = sorted(range(len(rows)), key=lambda i: (groups[i], parsed_times[i], i))
     x, y, groups = x[order], y[order], groups[order]
     splitter = GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=seed)
     train_idx, test_idx = next(splitter.split(x, y, groups=groups))
