@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from ainus.api import app
+from ainus import auth
 from ainus.config import Settings
 from ainus.event_schema import CanonicalSensorEvent
 from ainus.storage import EventStore
@@ -26,10 +27,9 @@ def event(event_id="evt-pipeline-1"):
 
 def configure_demo(tmp_path, monkeypatch):
     store = EventStore(tmp_path / "pipeline.sqlite3")
-    monkeypatch.setattr(
-        "ainus.api.settings",
-        Settings(environment="demo", database_path=str(tmp_path / "pipeline.sqlite3")),
-    )
+    demo_settings = Settings(environment="demo", database_path=str(tmp_path / "pipeline.sqlite3"))
+    monkeypatch.setattr("ainus.api.settings", demo_settings)
+    monkeypatch.setattr(auth, "settings", demo_settings)
     monkeypatch.setattr("ainus.api.event_store", store)
     return store
 
