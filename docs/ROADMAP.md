@@ -11,11 +11,13 @@
 - [x] Tests, Docker and CI
 
 ## Stage 1 — Data and evaluation
-- [ ] Canonical asset, observation, work-order and event schemas
-- [ ] PostgreSQL/TimescaleDB storage and migrations
-- [ ] CSV import, schema mapping and data-quality reports
-- [ ] Machine-separated, time-ordered benchmark pipeline
-- [ ] Model/data versioning and reproducible experiments
+- [x] Canonical sensor event schema v1.0 with source, tenant/site/asset identity, UTC timestamps, quality and extensible measurements
+- [x] SQLite durable event storage, versioned migration, idempotency, indexes and atomic batch persistence
+- [x] Strict CSV ingestion with row validation, line-level errors, duplicate detection and single-organization batch enforcement
+- [x] Reproducible asset-held-out benchmark with fixed seed, majority baseline, Random Forest metrics, dataset checksum and report
+- [ ] PostgreSQL/TimescaleDB production storage and migrations
+- [ ] Configurable source-specific CSV mapping, unit normalization and richer data-quality profiles
+- [ ] Repeated group cross-validation, temporal holdout and model/data registry
 
 ## Stage 2 — Real-time integrations
 - [ ] MQTT adapter with authentication and topic allowlists
