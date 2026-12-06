@@ -13,13 +13,13 @@ AINUS is a human-reviewed decision-support platform. It must not connect to PLC/
 5. **Feature adapter:** maps only known, good-quality channels to the five-feature demo ML model. It does not fabricate missing values or perform arbitrary unit conversion.
 6. **ML:** Isolation Forest anomaly score and Random Forest fault-classification baseline, trained on synthetic demo data.
 7. **Research benchmark:** labelled CSV, asset-held-out group split, fixed seed, majority-class baseline, Random Forest metrics, dataset checksum and report.
-8. **Decision layer:** transparent risk fusion and role-aware action templates.
-9. **Human feedback:** outcomes are recorded separately and are not automatically treated as training labels.
-10. **Presentation:** FastAPI API and browser dashboard, including local CSV import controls.
+8. **Inference history:** durable, model-versioned results keyed by organization and source event; duplicate requests reuse the stored result. Role-specific recommendations are rendered for the requesting role.\n9. **Replay and source observability:** bounded replay finds stored events without a result; source freshness summaries are derived from receive timestamps and event quality.\n10. **Decision layer:** transparent risk fusion and role-aware action templates.
+11. **Human feedback:** outcomes are recorded separately and are not automatically treated as training labels.
+12. **Presentation:** FastAPI API and browser dashboard, including local CSV import controls.
 
 ## Data boundaries
 
-The canonical event store is durable. Rolling asset profiles and feedback are still in process memory. The SQLite database is intended for local development and single-node evaluation; it is not production multi-tenant infrastructure. Ingestion endpoints are demo-mode only until authentication, server-side tenant resolution, authorization, retention and audit controls are implemented.
+The canonical event store is durable. Rolling asset profiles and feedback are still in process memory. Inference history is persisted locally in SQLite but is not yet replicated to the cloud PostgreSQL store. Source health is an event-freshness estimate, not a heartbeat-aware monitoring system. The SQLite database is intended for local development and single-node evaluation; it is not production multi-tenant infrastructure. Ingestion endpoints are demo-mode only until authentication, server-side tenant resolution, authorization, retention and audit controls are implemented.
 
 ## Production evolution
 
