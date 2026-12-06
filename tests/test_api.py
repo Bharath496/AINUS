@@ -1,6 +1,8 @@
 from fastapi.testclient import TestClient
 
 from ainus.api import app, encode_sse
+from ainus.config import Settings
+from ainus.storage import EventStore
 
 
 def test_health_and_assets():
@@ -27,7 +29,7 @@ def test_prediction_endpoint():
         assert response.json()["requires_human_review"] is True
 
 
-def test_feedback_not_automatically_a_label():
+def test_feedback_not_automatically_a_label(tmp_path, monkeypatch):
     payload = {
         "organization_id": "demo-factory",
         "asset_id": "press-01",
@@ -35,10 +37,17 @@ def test_feedback_not_automatically_a_label():
         "outcome": "confirmed_issue",
         "notes": "Reviewed by technician",
     }
+    store = EventStore(tmp_path / "feedback.sqlite3")
+    monkeypatch.setattr(
+        "ainus.api.settings",
+        Settings(environment="demo", database_path=str(tmp_path / "feedback.sqlite3")),
+    )
+    monkeypatch.setattr("ainus.api.event_store", store)
     with TestClient(app) as client:
         response = client.post("/api/feedback", json=payload)
         assert response.status_code == 200
         assert response.json()["accepted"] is True
+        assert store.count_feedback("demo-factory") == 1
 
 
 def test_event_stream_rejects_unknown_roles():
