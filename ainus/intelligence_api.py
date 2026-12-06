@@ -87,6 +87,14 @@ def assess_entity(item: BehaviourObservation):
         domain=item.domain,
         assessments=observation["feature_assessments"],
         context={"baseline_samples": len(prior)},
+        feedback={
+            "positive_count": feedback_store.summary(
+                item.organization_id, item.entity_type, item.entity_id
+            )["helpful"],
+            "negative_count": feedback_store.summary(
+                item.organization_id, item.entity_type, item.entity_id
+            )["not_helpful"],
+        },
     )
     return {
         "observation": observation,
