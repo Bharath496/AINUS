@@ -33,7 +33,7 @@ Run tests and the synthetic benchmark:
 ```bash
 pytest
 python -m ainus.ml.generate_benchmark_data --output data/synthetic_benchmark.csv --seed 42
-python -m ainus.ml.benchmark --csv data/synthetic_benchmark.csv --output artifacts/benchmark --seed 42
+python -m ainus.ml.benchmark --csv data/synthetic_benchmark.csv --output artifacts/benchmark --seed 42 --dataset-source "AINUS synthetic generator" --dataset-license "MIT project-generated demo data" --label-provenance "synthetic rule labels"
 ```
 
 Optional DL experiment: `pip install -e ".[deep-learning]" && python -m ainus.dl.train`.
