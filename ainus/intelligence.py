@@ -271,6 +271,30 @@ class IntelligenceStore:
                 (organization_id, learner_id)).fetchall()
         return {row["skill_id"]: float(row["mastery"]) for row in rows}
 
+    def delete_entity(self, organization_id: str, entity_type: str, entity_id: str) -> dict:
+        with self._connection() as db:
+            observations = db.execute("""DELETE FROM intelligence_observations
+                WHERE organization_id=? AND entity_type=? AND entity_id=?""",
+                (organization_id, entity_type, entity_id)).rowcount
+            profiles = db.execute("""DELETE FROM intelligence_profiles
+                WHERE organization_id=? AND entity_type=? AND entity_id=?""",
+                (organization_id, entity_type, entity_id)).rowcount
+            mastery = 0
+            if entity_type == "learner":
+                mastery = db.execute("""DELETE FROM learner_mastery
+                    WHERE organization_id=? AND learner_id=?""",
+                    (organization_id, entity_id)).rowcount
+        return {"deleted_profiles": profiles, "deleted_observations": observations,
+                "deleted_mastery_records": mastery}
+
+    def export_entity(self, organization_id: str, entity_type: str, entity_id: str) -> dict:
+        profile = self.get_profile(organization_id, entity_type, entity_id)
+        observations = []
+        for domain in ("personal", "risk", "learning", "anomaly"):
+            observations.extend(self.recent_observations(
+                organization_id, entity_type, entity_id, domain, 500
+            ))
+        return {"profile": profile, "observations": observations}
     def summary(self) -> dict:
         with self._connection() as db:
             profiles = db.execute("SELECT COUNT(*) AS n FROM intelligence_profiles").fetchone()["n"]
