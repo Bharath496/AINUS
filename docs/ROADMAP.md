@@ -45,7 +45,7 @@ AINUS is developed in eight gated stages. A stage is complete only when implemen
 - [ ] Cross-domain drill-down, accessible charts, export and browser tests
 
 ## 6. Authentication, consent, privacy and tenant isolation
-- [x] Demo-mode write APIs explicitly gated
+- [x] APIs fail closed: explicit demo mode locally; verified OIDC required outside demo
 - [x] Organization-scoped intelligence keys
 - [x] Local entity export and deletion endpoints
 - [x] Versioned purpose-specific consent receipts and withdrawal; personal/learner observation writes require current consent
@@ -54,7 +54,8 @@ AINUS is developed in eight gated stages. A stage is complete only when implemen
 - [x] Route-level role gates for platform_admin, org_admin, operator, technician, educator and guardian
 - [ ] Resource-level ownership, learner-self access and per-record authorization
 - [ ] Browser login/session integration and tenant identity from verified claims throughout persistence
-- [ ] RBAC, consent receipts, purpose limitation and audit trail
+- [x] Purpose-specific consent receipts and local export/deletion controls
+- [ ] Immutable audit trail, access logs and verified-outcome history
 - [ ] Cloud deletion propagation, retention and backup lifecycle
 - [ ] Threat model and independent security review
 
