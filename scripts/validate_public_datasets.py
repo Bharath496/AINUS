@@ -1,4 +1,4 @@
-"""Run reproducible group-held-out baselines on downloaded OULAD and HARTH data."""
+"""Run reproducible validation baselines on downloaded OULAD, HARTH and hydraulic data."""
 from __future__ import annotations
 
 import argparse
