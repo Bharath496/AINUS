@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+REASONING_ENGINE_VERSION = "ainus-evidence-reasoner-v1"
+
 
 @dataclass(frozen=True)
 class Recommendation:
@@ -121,6 +123,7 @@ def build_recommendations(
         for item in candidates
     ]
     return {
+        "engine_version": REASONING_ENGINE_VERSION,
         "entity_type": entity_type,
         "domain": domain,
         "recommendations": serialized,
