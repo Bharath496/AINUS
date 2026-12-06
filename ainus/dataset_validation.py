@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import hashlib
 from collections import defaultdict
+from itertools import count
 from pathlib import Path
 from typing import Iterable
 
@@ -162,3 +163,79 @@ def binary_classification_metrics(y_true: list[int], y_pred: list[int], y_score:
         "brier_score": sum((score - truth) ** 2 for truth, score in zip(y_true, y_score)) / len(y_true),
         "score_notice": "Brier score is meaningful as a calibration metric only when y_score represents calibrated probabilities.",
     }
+
+
+
+def load_harth_examples(
+    files: Iterable[str | Path], *, sample_every: int = 100,
+) -> list[dict]:
+    """Deterministically thin 50 Hz HARTH streams while retaining subject groups."""
+    if sample_every < 1:
+        raise ValueError("sample_every must be at least 1")
+    selected = []
+    counters: dict[str, int] = defaultdict(int)
+    for row in iter_harth_rows(files):
+        subject = row["group_id"]
+        index = counters[subject]
+        counters[subject] += 1
+        if index % sample_every == 0:
+            selected.append(row)
+    if not selected:
+        raise ValueError("No HARTH rows selected; check subject CSV files")
+    return selected
+
+
+def evaluate_grouped_random_forest(
+    examples: list[dict], *, feature_keys: list[str],
+    test_fraction: float = 0.2, random_state: int = 42,
+) -> dict:
+    """Train/evaluate a baseline with group-disjoint holdout and report macro metrics."""
+    if not examples or not feature_keys:
+        raise ValueError("examples and feature_keys must be non-empty")
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.metrics import (
+        accuracy_score, balanced_accuracy_score, classification_report,
+        confusion_matrix, f1_score,
+    )
+
+    train, test = group_holdout_split(examples, test_fraction=test_fraction)
+    x_train = [[float(row["features"][key]) for key in feature_keys] for row in train]
+    x_test = [[float(row["features"][key]) for key in feature_keys] for row in test]
+    y_train = [int(row["label"]) for row in train]
+    y_test = [int(row["label"]) for row in test]
+    if len(set(y_train)) < 2:
+        raise ValueError("Training partition must contain at least two classes")
+    model = RandomForestClassifier(
+        n_estimators=200, min_samples_leaf=2, class_weight="balanced_subsample",
+        random_state=random_state, n_jobs=-1,
+    )
+    model.fit(x_train, y_train)
+    predictions = model.predict(x_test).tolist()
+    labels = sorted(set(y_train).union(y_test))
+    result = {
+        "train_rows": len(train), "test_rows": len(test),
+        "train_groups": len({str(row["group_id"]) for row in train}),
+        "test_groups": len({str(row["group_id"]) for row in test}),
+        "group_overlap": False,
+        "features": feature_keys,
+        "accuracy": float(accuracy_score(y_test, predictions)),
+        "balanced_accuracy": float(balanced_accuracy_score(y_test, predictions)),
+        "macro_f1": float(f1_score(y_test, predictions, average="macro", zero_division=0)),
+        "confusion_matrix": confusion_matrix(y_test, predictions, labels=labels).tolist(),
+        "class_labels": labels,
+        "classification_report": classification_report(
+            y_test, predictions, labels=labels, output_dict=True, zero_division=0
+        ),
+        "model": "RandomForestClassifier(n_estimators=200,min_samples_leaf=2,class_weight=balanced_subsample)",
+        "random_state": random_state,
+        "interpretation": "Research baseline only; one deterministic group holdout is not an independent validation study.",
+    }
+    if len(labels) == 2:
+        positive_index = list(model.classes_).index(1) if 1 in model.classes_ else None
+        if positive_index is not None:
+            scores = model.predict_proba(x_test)[:, positive_index].tolist()
+            result["brier_score"] = sum(
+                (score - truth) ** 2 for score, truth in zip(scores, y_test)
+            ) / len(y_test)
+            result["score_notice"] = "Random-forest scores are not assumed calibrated; Brier score alone does not establish calibration."
+    return result
