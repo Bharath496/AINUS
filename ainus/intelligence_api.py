@@ -67,8 +67,8 @@ def _require_personal_data_consent(item: BehaviourObservation) -> None:
     if not consent_store.is_granted(item.organization_id, item.entity_type, item.entity_id, purpose):
         raise HTTPException(status_code=403, detail=f"Current consent is required for purpose: {purpose}.")
 
-def _require_demo() -> None:
-    require_api_access()
+def _require_demo(*roles: str) -> None:
+    require_api_access(tuple(roles))
 
 
 @router.get("/summary")
@@ -87,14 +87,14 @@ def intelligence_summary(organization_id: str | None = None):
 
 @router.post("/profiles")
 def create_or_update_profile(item: EntityProfileInput):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin", "educator")
     _require_profile_consent(item)
     return store.upsert_profile(item)
 
 
 @router.get("/profiles/{entity_type}/{entity_id}")
 def get_profile(entity_type: str, entity_id: str, organization_id: str):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin", "educator", "operator", "technician")
     if entity_type in {"individual", "learner"}:
         purpose = "personalization" if entity_type == "individual" else "learning_analytics"
         if not consent_store.is_granted(organization_id, entity_type, entity_id, purpose):
@@ -107,21 +107,21 @@ def get_profile(entity_type: str, entity_id: str, organization_id: str):
 
 @router.post("/observations")
 def record_observation(item: BehaviourObservation):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin", "operator", "technician", "educator")
     _require_personal_data_consent(item)
     return store.observe(item)
 
 
 @router.post("/learning/attempts")
 def record_learning_attempt(item: LearningAttempt):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin", "educator")
     _require_learning_consent(item)
     return store.record_learning_attempt(item)
 
 
 @router.post("/assess")
 def assess_entity(item: BehaviourObservation):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin", "operator", "technician", "educator")
     _require_personal_data_consent(item)
     observation = store.observe(item)
     history = store.recent_observations(
@@ -171,7 +171,7 @@ class LearningPathRequest(BaseModel):
 
 @router.post("/learning/path")
 def adaptive_learning_path(item: LearningPathRequest):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin", "educator")
     _require_learning_consent(
         LearningAttempt(organization_id=item.organization_id, learner_id=item.learner_id,
                        skill_id="path-access", correct=False)
@@ -187,25 +187,25 @@ def adaptive_learning_path(item: LearningPathRequest):
 
 @router.post("/feedback")
 def record_recommendation_feedback(item: RecommendationFeedbackInput):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin", "operator", "technician", "educator")
     return feedback_store.record(item.model_dump())
 
 
 @router.get("/feedback/summary/{entity_type}/{entity_id}")
 def recommendation_feedback_summary(entity_type: str, entity_id: str, organization_id: str):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin", "technician", "educator")
     return feedback_store.summary(organization_id, entity_type, entity_id)
 
 
 @router.get("/privacy/export/{entity_type}/{entity_id}")
 def export_entity_data(entity_type: str, entity_id: str, organization_id: str):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin")
     return {**store.export_entity(organization_id, entity_type, entity_id), "feedback": feedback_store.export_entity(organization_id, entity_type, entity_id), "relationships": graph_store.neighborhood(organization_id, entity_type, entity_id), "recommendation_history": recommendation_store.list_runs(organization_id, entity_type, entity_id)}
 
 
 @router.delete("/privacy/entity/{entity_type}/{entity_id}")
 def delete_entity_data(entity_type: str, entity_id: str, organization_id: str):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin")
     removed_feedback = feedback_store.delete_entity(organization_id, entity_type, entity_id)
     removed_consent = consent_store.delete_entity(organization_id, entity_type, entity_id)
     removed_edges = graph_store.delete_entity(organization_id, entity_type, entity_id)
@@ -216,20 +216,20 @@ def delete_entity_data(entity_type: str, entity_id: str, organization_id: str):
 
 @router.post("/consent")
 def record_consent(item: ConsentReceiptInput):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin", "educator", "guardian")
     return consent_store.record(item.model_dump())
 
 
 @router.get("/consent/{entity_type}/{entity_id}")
 def consent_status(entity_type: str, entity_id: str, organization_id: str, purpose: str):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin", "educator")
     granted = consent_store.is_granted(organization_id, entity_type, entity_id, purpose)
     return {"entity_type": entity_type, "entity_id": entity_id, "purpose": purpose, "granted": granted}
 
 
 @router.post("/graph/edges")
 def add_relationship(item: GraphEdgeInput):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin")
     try:
         return graph_store.add_edge(item)
     except ValueError as error:
@@ -238,12 +238,12 @@ def add_relationship(item: GraphEdgeInput):
 
 @router.get("/graph/neighborhood/{entity_type}/{entity_id}")
 def entity_neighborhood(entity_type: str, entity_id: str, organization_id: str, limit: int = 100):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin", "operator", "technician", "educator")
     return {"organization_id": organization_id, "entity_type": entity_type,
             "entity_id": entity_id,
             "relationships": graph_store.neighborhood(organization_id, entity_type, entity_id, limit)}
 
 @router.get("/recommendations/history/{entity_type}/{entity_id}")
 def recommendation_history(entity_type: str, entity_id: str, organization_id: str, limit: int = 50):
-    _require_demo()
+    _require_demo("org_admin", "platform_admin", "operator", "technician", "educator")
     return {"organization_id": organization_id, "runs": recommendation_store.list_runs(organization_id, entity_type, entity_id, limit)}
