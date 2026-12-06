@@ -1,12 +1,12 @@
-# AINUS — Adaptive Industrial Intelligence Platform
+# AINUS — Unified Personalized Intelligence Platform
 
-AINUS is a research-oriented platform for asset-aware operational risk intelligence. It combines machine learning, optional deep learning, operational context and human feedback to help industrial teams investigate equipment anomalies and prioritize maintenance.
+AINUS is a research-oriented, multi-domain intelligence platform. One shared foundation supports four connected capabilities: personalized intelligence, early risk detection and prevention, adaptive learning intelligence, and personalized anomaly detection. It combines entity-specific profiles, behavioural histories, machine learning, optional deep learning, context and human feedback. Industrial asset intelligence is the first implemented domain; personal and learning capabilities are being built on the same shared platform.
 
 > **Safety boundary:** AINUS is decision support, not a safety controller. It must never control industrial equipment. Predictions are estimates, not guarantees. A qualified person must verify every intervention.
 
 ## Current implementation
 
-- FastAPI service and browser dashboard with role-specific operator, technician, maintenance-manager and plant-manager views.
+- FastAPI service and browser dashboard with role-specific operator, technician, maintenance-manager and plant-manager views.\n- Shared multi-domain intelligence foundation: organization-scoped profiles for individuals, learners, assets and organizations; idempotent behavioural observations; entity-specific robust baselines; and a first adaptive learner-mastery heuristic.
 - Synthetic event stream and ML demo baseline (Isolation Forest + Random Forest).
 - Versioned canonical sensor event schema v1.0 with source, site, asset, timestamps, quality and extensible named measurements.
 - Strict CSV ingestion with row-level error reporting, single-organization batch enforcement and idempotent event IDs.
