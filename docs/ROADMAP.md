@@ -1,58 +1,70 @@
 # AINUS delivery roadmap
 
+AINUS is delivered in verifiable stages. A checkbox means the code exists and has automated coverage where practical; it does not imply industrial validation or production approval.
+
 ## Stage 0 — Reproducible MVP baseline
 - [x] FastAPI service and browser dashboard
 - [x] Synthetic sensor event stream
 - [x] ML anomaly and fault baseline
-- [x] Per-asset rolling baseline
-- [x] Contextual recommendations and human-review boundary
-- [x] Feedback capture without automatic relabelling
+- [x] Per-asset rolling baseline and contextual recommendations
+- [x] Human-review boundary and feedback capture without automatic relabelling
 - [x] Optional LSTM autoencoder research module
 - [x] Tests, Docker and CI
 
-## Stage 1 — Data and evaluation
-- [x] Canonical sensor event schema v1.0 with source, tenant/site/asset identity, UTC timestamps, quality and extensible measurements
-- [x] SQLite durable event storage, versioned migration, idempotency, indexes and atomic batch persistence
-- [x] Strict CSV ingestion with row validation, line-level errors, duplicate detection and single-organization batch enforcement
-- [x] Reproducible asset-held-out benchmark with fixed seed, majority baseline, Random Forest metrics, dataset checksum and report
-- [x] PostgreSQL cloud replica adapter and idempotent SQLite outbox sync (Neon-compatible; requires user-provisioned free project)
-- [x] Local SQLite snapshot utility with integrity check, checksum manifest and retention
-- [x] Cloud PostgreSQL pg_dump utility with archive verification and retention\n- [ ] PostgreSQL/TimescaleDB production primary storage, tenant isolation and cloud migrations
-- [ ] Configurable source-specific CSV mapping, unit normalization and richer data-quality profiles
+## Stage 1 — Data foundation and evaluation
+- [x] Canonical sensor event schema v1.0 with source, tenant/site/asset identity, UTC timestamps and quality
+- [x] SQLite durable event storage, migrations, idempotency, indexes and atomic batch persistence
+- [x] Strict CSV ingestion with row validation and duplicate detection
+- [x] Reproducible asset-held-out synthetic benchmark and dataset provenance report
+- [x] PostgreSQL cloud replica adapter and retryable SQLite outbox sync (requires a user-provisioned database)
+- [x] Local SQLite backup utility with integrity check and checksum manifest
+- [x] Cloud PostgreSQL archive utility with verification and retention (requires PostgreSQL client tools)
+- [ ] Production-grade tenant isolation, cloud migrations and managed database operations
 - [ ] Repeated group cross-validation, temporal holdout and model/data registry
 
-## Stage 2 — Real-time integrations
-- [x] MQTT TLS subscriber with per-client credentials, fixed topic allowlist, payload bounds, QoS 1 manual ACK and durable rejection audit (unit tested; live broker not verified)
-- [ ] Backpressure, retries, idempotency and dead-letter handling
-- [x] Stored canonical-event to unit-aware ML inference adapter and demo API endpoint\n- [ ] Streaming persistence and replay
-- [ ] Alert delivery, acknowledgement and escalation
+## Stage 2 — Ingestion and operational observability
+- [x] TLS MQTT subscriber with fixed topic allowlist, payload bounds, QoS 1 manual acknowledgement and durable rejection audit (live broker not yet verified)
+- [x] Stored canonical-event to unit-aware ML inference adapter
+- [x] Durable inference history keyed by organization, event and model version
+- [x] Idempotent stored-event inference API
+- [x] Bounded replay API for events without an inference result
+- [x] Source freshness summary based on locally received events
+- [ ] Heartbeat-aware source health, queue backpressure and retry orchestration
+- [ ] Alert lifecycle: delivery, acknowledgement, escalation and closure
+- [ ] Configurable source mappings and richer data-quality diagnostics
 
 ## Stage 3 — Research-grade intelligence
-- [ ] Train on licensed, documented industrial datasets
+- [ ] Train and evaluate on licensed, documented industrial datasets
 - [ ] Calibrate risk and uncertainty on held-out assets
 - [ ] Compare global, per-asset and transfer-learning approaches
-- [ ] Evaluate multimodal vibration/acoustic features
-- [ ] Explainability and drift monitoring
+- [ ] Evaluate multimodal vibration and acoustic features
+- [ ] Explainability, drift detection and model monitoring
 - [ ] Independent validation with industrial partner data
 
 ## Stage 4 — Organization-ready product
-- [ ] Authentication, RBAC and tenant isolation
-- [ ] Asset registry, work orders and parts context
-- [ ] Knowledge retrieval over approved manuals
+- [ ] Authentication, authorization, RBAC and server-enforced tenant isolation
+- [ ] Asset registry, maintenance plans, work orders and spare-parts context
+- [ ] Retrieval over approved equipment manuals and maintenance history
 - [ ] Role-aware explanations and recommendation workflow
-- [ ] Audit, privacy, retention and export controls
+- [ ] Persistent feedback, audit, privacy, retention and export controls
+- [ ] Site, line and fleet-level operational dashboards
 
 ## Stage 5 — Production readiness
-- [ ] Threat model and security review
+- [ ] Threat model and independent security review
 - [ ] Load, failure-recovery and resilience testing
 - [ ] Model monitoring, rollback and human override
-- [ ] Scheduled independent cloud backups and verified restore drills\n- [ ] Deployment runbooks, backups and disaster recovery
-- [ ] Pilot acceptance criteria and operational support model
+- [ ] Scheduled off-device backups and verified restore drills
+- [ ] Deployment runbooks, incident response and support model
+- [ ] Pilot acceptance criteria, safety review and operational sign-off
 
 ## Stage 6 — Multi-industry expansion
-- [ ] Domain adapter interface and industry-specific schemas
+- [ ] Stable domain-adapter interface and industry-specific schemas
 - [ ] Validate one additional asset-heavy domain at a time
-- [ ] Preserve tenant-specific models and data boundaries
+- [ ] Preserve tenant-specific model and data boundaries
 - [ ] Re-run domain-shift and safety validation for each domain
 
-A checklist item is complete only after implementation and verification. Future stages are not represented as shipped.
+## Completion definition
+
+AINUS is not complete merely because the dashboard runs. A production-capable release requires validated real-world data, calibrated models, secure tenant boundaries, persistent audit and feedback, monitored integrations, recovery drills, documented operating procedures and independent acceptance by an industrial partner.
+
+AINUS remains advisory-only. It must never directly actuate equipment or replace a qualified maintenance or safety decision.
