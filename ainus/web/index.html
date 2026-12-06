@@ -31,6 +31,18 @@
       <article class="metric"><span>Events received</span><strong id="event-count">0</strong><small>Since page load</small></article>
       <article class="metric"><span>Model status</span><strong class="model-status">DEMO</strong><small>Not calibrated for production</small></article>
     </section>
+    <section class="panel import-panel">
+      <div class="panel-head">
+        <div><p class="eyebrow">DATA INGESTION</p><h2>Import sensor events</h2></div>
+        <span class="demo-tag">LOCAL DEMO IMPORT</span>
+      </div>
+      <p class="muted import-help">Choose a UTF-8 CSV using the canonical event format. Each file must contain one organization; rows are validated before storage.</p>
+      <div class="import-controls">
+        <input id="csv-file" type="file" accept=".csv,text/csv">
+        <button id="csv-import" type="button">Validate and import CSV</button>
+      </div>
+      <p id="import-status" class="import-status" role="status">No file selected.</p>
+    </section>
     <section class="panel">
       <div class="panel-head">
         <div><p class="eyebrow">LIVE FEED</p><h2>Asset signals</h2></div>
