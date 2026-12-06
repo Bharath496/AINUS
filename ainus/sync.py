@@ -4,8 +4,6 @@ import json
 import os
 import sys
 
-from pydantic import ValidationError
-
 from .cloud_storage import PostgresCloudStore
 from .event_schema import CanonicalSensorEvent
 from .storage import EventStore
@@ -57,7 +55,7 @@ def main():
                 break
         print(json.dumps({**totals, "sync_state": local.cloud_sync_stats()}, indent=2))
         return 0
-    except (RuntimeError, ValueError, OSError, ValidationError) as error:
+    except Exception as error:
         print(f"AINUS cloud sync failed: {error}", file=sys.stderr)
         return 1
 
