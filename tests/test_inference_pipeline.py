@@ -114,7 +114,7 @@ def test_source_health_reports_receiving_source(tmp_path, monkeypatch):
 
 
 def test_feedback_is_persisted_and_never_marked_as_training_label(tmp_path, monkeypatch):
-    store = configure_demo(tmp_path, monkeypatch)
+    configure_demo(tmp_path, monkeypatch)
     payload = {
         "organization_id": "org-pipeline",
         "asset_id": "motor-1",
