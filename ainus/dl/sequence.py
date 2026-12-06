@@ -1,6 +1,5 @@
 """Optional LSTM autoencoder for multivariate sensor sequences."""
 try:
-    import torch
     from torch import nn
 except ImportError as exc:
     raise ImportError("Install the deep-learning extra: pip install -e '.[deep-learning]'") from exc
