@@ -1,20 +1,26 @@
 # AINUS architecture
 
 ## Product boundary
-AINUS is a decision-support platform. The MVP consumes simulated observations and produces ranked signals for human review. It does not connect to PLC/SCADA control paths and has no actuator interface.
+
+AINUS is a human-reviewed decision-support platform. It must not connect to PLC/SCADA write paths, safety systems or actuators. The current live dashboard stream is synthetic; the canonical event ingestion API is a separate data path.
 
 ## Logical components
-1. Connectors: synthetic generator today; future approved CSV, MQTT and vendor APIs.
-2. Validation: Pydantic schemas reject malformed or out-of-range observations.
-3. Feature context: sensor features plus separate organization and asset profiles.
-4. ML: Isolation Forest anomaly score and Random Forest fault-classification baseline.
-5. DL research: optional LSTM autoencoder for sequence reconstruction experiments.
-6. Decision layer: transparent risk fusion and context-aware action templates.
-7. Human feedback: outcomes are recorded separately, not automatically treated as ground truth.
-8. Presentation: FastAPI endpoints and browser dashboard.
+
+1. **Source adapters:** synthetic generator and controlled CSV ingestion today; future approved MQTT, OPC UA and vendor adapters.
+2. **Canonical contract:** versioned `CanonicalSensorEvent` v1.0 with organization/site/asset identity, source provenance, UTC timestamps, sequence, quality and extensible named measurements.
+3. **Validation and ingestion:** strict Pydantic validation, timezone checks, finite numeric values, explicit missing-quality values, single-organization CSV batch enforcement and idempotent event keys.
+4. **Persistence:** SQLite event store with versioned migration, transactional batch insert, organization/event uniqueness and asset/site time indexes.
+5. **Feature adapter:** maps only known, good-quality channels to the five-feature demo ML model. It does not fabricate missing values or perform arbitrary unit conversion.
+6. **ML:** Isolation Forest anomaly score and Random Forest fault-classification baseline, trained on synthetic demo data.
+7. **Research benchmark:** labelled CSV, asset-held-out group split, fixed seed, majority-class baseline, Random Forest metrics, dataset checksum and report.
+8. **Decision layer:** transparent risk fusion and role-aware action templates.
+9. **Human feedback:** outcomes are recorded separately and are not automatically treated as training labels.
+10. **Presentation:** FastAPI API and browser dashboard, including local CSV import controls.
 
 ## Data boundaries
-Organization and asset identifiers scope personalization. The current in-memory store is a single-process demo. Production requires tenant-scoped persistence, authorization, encryption, retention policies and audit events.
+
+The canonical event store is durable. Rolling asset profiles and feedback are still in process memory. The SQLite database is intended for local development and single-node evaluation; it is not production multi-tenant infrastructure. Ingestion endpoints are demo-mode only until authentication, server-side tenant resolution, authorization, retention and audit controls are implemented.
 
 ## Production evolution
-Add a durable event broker, time-series database, model registry, background workers, observability and a documented deployment topology only when real deployment requirements justify them.
+
+Move the storage interface to PostgreSQL and evaluate TimescaleDB for higher-volume time-series workloads when concurrency, multi-instance deployment and retention needs justify it. Add authenticated organization resolution, schema migration discipline, backups/restore tests, data lifecycle controls, ingestion observability, model/data lineage, repeated asset-held-out evaluation and independent industrial validation before production use.
