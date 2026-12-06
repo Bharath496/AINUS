@@ -1,4 +1,5 @@
 import csv
+from datetime import datetime, timedelta, timezone
 
 from ainus.ml.benchmark import run_benchmark
 
@@ -7,6 +8,7 @@ def test_benchmark_is_asset_held_out_and_reproducible(tmp_path):
     source = tmp_path / "labelled.csv"
     fields = ["asset_id", "observed_at", "temperature", "vibration",
               "pressure", "current", "operating_hours", "fault_label"]
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
     with source.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
@@ -15,7 +17,7 @@ def test_benchmark_is_asset_held_out_and_reproducible(tmp_path):
                 fault = row >= 20
                 writer.writerow({
                     "asset_id": f"asset-{asset}",
-                    "observed_at": f"2026-01-{row + 1:02d}T00:00:00Z",
+                    "observed_at": (start + timedelta(days=row)).isoformat(),
                     "temperature": 82 if fault else 65,
                     "vibration": 0.8 if fault else 0.3,
                     "pressure": 4.8 if fault else 5.4,
