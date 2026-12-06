@@ -20,7 +20,7 @@ OPTIONAL_COLUMNS = {"source_protocol", "source_event_id", "sequence_number", "qu
 def import_csv_text(text: str, store: EventStore, source_name: str = "upload.csv") -> dict:
     if not text.strip():
         raise ValueError("CSV file is empty")
-    reader = csv.DictReader(io.StringIO(text))
+    reader = csv.DictReader(io.StringIO(text), restkey="__extra_fields__")
     fieldnames = reader.fieldnames or []
     if any(not name or not name.strip() for name in fieldnames):
         raise ValueError("CSV column names must not be blank")
@@ -43,6 +43,8 @@ def import_csv_text(text: str, store: EventStore, source_name: str = "upload.csv
     for line_number, row in enumerate(reader, start=2):
         total += 1
         try:
+            if row.get("__extra_fields__"):
+                raise ValueError("row contains more fields than the CSV header")
             measurements_raw = json.loads(row["measurements_json"])
             if not isinstance(measurements_raw, dict):
                 raise ValueError("measurements_json must be a JSON object")
