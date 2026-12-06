@@ -1,7 +1,7 @@
 # Security, privacy and operational safety
 
 ## Current status
-AINUS has a local synthetic-data demo mode, durable SQLite event/inference storage, optional PostgreSQL replication and an OIDC JWT verification foundation for non-demo API routes. The OIDC middleware validates signature, issuer, audience, expiry, subject and organization claim, and checks caller-supplied organization IDs in query parameters and JSON bodies against the verified claim. This is not complete production authorization: record-level ownership authorization, database-level row security, browser session integration, production key management, secret rotation and independent security review remain outstanding. Authenticated API requests and denials now generate metadata-only append-only audit events in local SQLite; administrators can read their tenant's events through the audit endpoint. Audit storage is not yet externally replicated or tamper-evident against a privileged host/database administrator. Do not expose demo mode to the public internet or submit confidential plant data.
+AINUS has a local synthetic-data demo mode, durable SQLite event/inference storage, optional PostgreSQL replication and an OIDC JWT verification foundation for non-demo API routes. The OIDC middleware validates signature, issuer, audience, expiry, subject and organization claim, and checks caller-supplied organization IDs in query parameters and JSON bodies against the verified claim. This is not complete production authorization: learner-self and guardian-to-learner record authorization is implemented for profile reads and privacy export/deletion. Asset assignment and per-record enforcement across all routes, database-level row security, browser session integration, production key management, secret rotation and independent security review remain outstanding. Authenticated API requests and denials now generate metadata-only append-only audit events in local SQLite; administrators can read their tenant's events through the audit endpoint. Audit storage is not yet externally replicated or tamper-evident against a privileged host/database administrator. Do not expose demo mode to the public internet or submit confidential plant data.
 
 ## Required before real data
 - [x] Verify OIDC bearer tokens and match request organization IDs to verified tenant claims at the API boundary.
@@ -12,8 +12,8 @@ AINUS has a local synthetic-data demo mode, durable SQLite event/inference stora
 - Encrypt transport and storage; keep secrets out of source control.
 - Define retention, deletion, export and incident response procedures.
 - Validate uploads, message sizes, sensor ranges and MQTT topic permissions.
-- [x] Append-only metadata audit for authenticated API requests and denials, consent lifecycle, feedback, learning activity and privacy export/deletion; administrator audit-history endpoint.
-- [ ] Explicit audit events for consent lifecycle, model changes, recommendation decisions and human outcomes; external tamper protection.
+- [x] Append-only metadata audit for authenticated API requests and denials, consent grant/withdrawal, feedback, learning activity/path and privacy export/deletion; tenant-scoped administrator audit-history endpoint.
+- [ ] Model-version and verified-outcome audit events; external tamper protection.
 - Treat manuals, uploaded documents and sensor payloads as untrusted input.
 - Prevent prompt injection and restrict AI tools to explicitly authorized read-only actions.
 - Complete threat modeling, dependency scanning and penetration testing.
