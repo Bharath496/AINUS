@@ -15,7 +15,9 @@
 - [x] SQLite durable event storage, versioned migration, idempotency, indexes and atomic batch persistence
 - [x] Strict CSV ingestion with row validation, line-level errors, duplicate detection and single-organization batch enforcement
 - [x] Reproducible asset-held-out benchmark with fixed seed, majority baseline, Random Forest metrics, dataset checksum and report
-- [x] PostgreSQL cloud replica adapter and idempotent SQLite outbox sync (Neon-compatible; requires user-provisioned free project)\n- [ ] PostgreSQL/TimescaleDB production primary storage, tenant isolation and cloud migrations
+- [x] PostgreSQL cloud replica adapter and idempotent SQLite outbox sync (Neon-compatible; requires user-provisioned free project)
+- [x] Local SQLite snapshot utility with integrity check, checksum manifest and retention
+- [x] Cloud PostgreSQL pg_dump utility with archive verification and retention\n- [ ] PostgreSQL/TimescaleDB production primary storage, tenant isolation and cloud migrations
 - [ ] Configurable source-specific CSV mapping, unit normalization and richer data-quality profiles
 - [ ] Repeated group cross-validation, temporal holdout and model/data registry
 
