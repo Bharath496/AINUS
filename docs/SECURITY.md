@@ -1,10 +1,12 @@
 # Security, privacy and operational safety
 
 ## Current status
-The MVP is a local synthetic-data demonstration with durable SQLite event and inference storage and optional PostgreSQL replication. It still has no authentication, server-enforced tenant authorization, production encryption/key management or production secrets management. Do not expose it to the public internet or submit confidential plant data.
+AINUS has a local synthetic-data demo mode, durable SQLite event/inference storage, optional PostgreSQL replication and an OIDC JWT verification foundation for non-demo API routes. The OIDC middleware validates signature, issuer, audience, expiry, subject and organization claim, and checks caller-supplied organization IDs in query parameters and JSON bodies against the verified claim. This is not complete production authorization: role-to-permission enforcement, database-level row security, browser session integration, production key management, secret rotation and independent security review remain outstanding. Do not expose demo mode to the public internet or submit confidential plant data.
 
 ## Required before real data
-- Authenticate users and services; enforce organization scope server-side.
+- [x] Verify OIDC bearer tokens and match request organization IDs to verified tenant claims at the API boundary.
+- [ ] Enforce RBAC roles and least-privilege permissions for every route and resource.
+- [ ] Derive tenant identity directly in every persistence operation and add database-level row security.
 - Apply least-privilege roles to assets, maintenance records and feedback.
 - Encrypt transport and storage; keep secrets out of source control.
 - Define retention, deletion, export and incident response procedures.
@@ -20,4 +22,4 @@ AINUS must remain advisory. Do not connect model output directly to PLC, SCADA c
 
 ## Ingestion default
 
-Unauthenticated canonical-event and CSV ingestion endpoints are disabled unless `AINUS_ENV=demo` is explicitly set. The application default is `production` (fail closed). Docker Compose opts into demo mode for local evaluation only. Do not set demo mode on a public deployment.
+CSV ingestion and synthetic event streaming are demo-only. Canonical JSON event ingestion and unified intelligence APIs require OIDC authentication outside demo mode. Configure `AINUS_OIDC_ISSUER`, `AINUS_OIDC_AUDIENCE` and `AINUS_OIDC_JWKS_URL`; tokens must carry `organization_id` or `org_id`. The application default is `production` (fail closed). Docker Compose opts into demo mode for local evaluation only. Do not set demo mode on a public deployment.
