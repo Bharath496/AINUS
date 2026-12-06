@@ -15,6 +15,9 @@ class Settings:
     max_csv_bytes: int = int(os.getenv("AINUS_MAX_CSV_BYTES", "10485760"))
     cloud_database_url: str = os.getenv("AINUS_CLOUD_DATABASE_URL", "")
     cloud_backup_database_url: str = os.getenv("AINUS_CLOUD_BACKUP_DATABASE_URL", "")
+    oidc_issuer: str = os.getenv("AINUS_OIDC_ISSUER", "")
+    oidc_audience: str = os.getenv("AINUS_OIDC_AUDIENCE", "")
+    oidc_jwks_url: str = os.getenv("AINUS_OIDC_JWKS_URL", "")
 
 
 settings = Settings()
