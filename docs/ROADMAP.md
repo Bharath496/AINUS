@@ -25,7 +25,8 @@ AINUS is delivered in verifiable stages. A checkbox means the code exists and ha
 ## Stage 2 — Ingestion and operational observability
 - [x] TLS MQTT subscriber with fixed topic allowlist, payload bounds, QoS 1 manual acknowledgement and durable rejection audit (live broker not yet verified)
 - [x] Stored canonical-event to unit-aware ML inference adapter
-- [x] Durable inference history keyed by organization, event and model version\n- [x] Retryable cloud replication for inference history
+- [x] Durable inference history keyed by organization, event and model version
+- [x] Retryable cloud replication for inference history
 - [x] Idempotent stored-event inference API
 - [x] Bounded replay API for events without an inference result
 - [x] Source freshness summary based on locally received events
