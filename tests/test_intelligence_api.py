@@ -39,7 +39,10 @@ def test_personal_assessment_requires_consent_and_returns_explainable_outputs(tm
 def test_adaptive_learning_path_api_uses_learner_mastery(tmp_path, monkeypatch):
     monkeypatch.setattr(intelligence_api, "_require_demo", lambda: None)
     monkeypatch.setattr(intelligence_api, "store", IntelligenceStore(tmp_path / "learning.sqlite3"))
+    monkeypatch.setattr(intelligence_api, "consent_store", ConsentStore(tmp_path / "learning.sqlite3"))
     client = TestClient(app)
+    consent = {"organization_id": "org-learning", "entity_type": "learner", "entity_id": "learner-api", "purpose": "learning_analytics", "policy_version": "v1", "granted": True, "recorded_by": "learner-api"}
+    assert client.post("/api/intelligence/consent", json=consent).status_code == 200
     payload = {
         "organization_id": "org-learning", "learner_id": "learner-api",
         "curriculum": [
