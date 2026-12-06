@@ -4,17 +4,21 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import settings
+from .event_schema import CanonicalSensorEvent
+from .ingestion import import_csv_text
+from .storage import EventStore
 from .schemas import FeedbackRecord, SensorObservation
 from .service import AINUSService
 from .simulator import ASSETS, make_observation
 
 service = AINUSService()
 feedback_records = []
+event_store = EventStore(settings.database_path)
 UserRole = Literal["operator", "technician", "maintenance_manager", "plant_manager"]
 
 
@@ -51,6 +55,7 @@ def health():
         "ml_model_ready": service.ml.ready,
         "mode": "synthetic_demo",
         "safety": "human_review_required",
+        "stored_sensor_events": event_store.count_events(),
     }
 
 
@@ -61,6 +66,40 @@ def assets():
         "data_notice": "Demo asset registry; no real equipment connected.",
     }
 
+
+
+@app.post("/api/events/ingest")
+def ingest_event(event: CanonicalSensorEvent):
+    if settings.environment != "demo":
+        raise HTTPException(status_code=503, detail="Authenticated ingestion is not enabled yet.")
+    inserted = event_store.insert_event(event)
+    return {"accepted": inserted, "duplicate": not inserted, "event_id": event.event_id}
+
+
+@app.post("/api/ingest/csv")
+async def ingest_csv(request: Request, filename: str = "upload.csv"):
+    if settings.environment != "demo":
+        raise HTTPException(status_code=503, detail="Authenticated ingestion is not enabled yet.")
+    body = await request.body()
+    if len(body) > settings.max_csv_bytes:
+        raise HTTPException(status_code=413, detail="CSV upload exceeds configured size limit.")
+    try:
+        csv_text = body.decode("utf-8-sig")
+        return import_csv_text(csv_text, event_store, filename[:255])
+    except UnicodeDecodeError as error:
+        raise HTTPException(status_code=400, detail="CSV must be UTF-8 encoded.") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get("/api/storage/stats")
+def storage_stats():
+    return {
+        "backend": "sqlite",
+        "database_path": settings.database_path,
+        "sensor_event_count": event_store.count_events(),
+        "note": "Local demo storage; do not expose without authentication and tenant authorization.",
+    }
 
 @app.post("/api/predict")
 def predict(observation: SensorObservation):
