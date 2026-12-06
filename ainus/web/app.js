@@ -77,6 +77,10 @@ async function start() {
     ]);
     $("asset-count").textContent = assets.assets.length;
     $("stored-count").textContent = health.stored_sensor_events;
+    if (!health.ingestion_enabled) {
+      $("csv-import").disabled = true;
+      $("import-status").textContent = "CSV ingestion is disabled outside explicit local demo mode.";
+    }
     $("connection").textContent =
       health.status === "ok" ? "Demo stream connected" : "Service unavailable";
   } catch (error) {
