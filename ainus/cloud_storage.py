@@ -1,4 +1,4 @@
-"""Neon-compatible PostgreSQL replica for canonical sensor events.
+"""Neon-compatible PostgreSQL replica for canonical sensor events and inference history.
 
 The local SQLite store remains the edge-first write path. Cloud writes are
 idempotent so an interrupted sync can safely replay a batch.
