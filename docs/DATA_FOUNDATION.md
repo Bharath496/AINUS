@@ -71,9 +71,19 @@ The first durable backend is SQLite using Python's standard library. Database pa
 
 Docker Compose mounts a named volume at `/app/data`, so the SQLite database survives container replacement. Back up the volume and test restores before relying on it.
 
-SQLite is the correct zero-cost local starting point, not the final multi-tenant production database. Before concurrent multi-site production ingestion, migrate the storage interface to PostgreSQL (and evaluate TimescaleDB for high-volume time-series retention). Add authenticated organization resolution, row-level tenant authorization, encryption, retention/deletion policies, backup/restore and audit controls before real plant data is accepted. Caller-supplied organization IDs are identifiers, not proof of authorization.
+SQLite is the local edge store; PostgreSQL is the optional cloud replica. Before production, add authenticated organization resolution, row-level tenant authorization, independent scheduled backups, retention/deletion policies and tested disaster recovery. Add authenticated organization resolution, row-level tenant authorization, encryption, retention/deletion policies, backup/restore and audit controls before real plant data is accepted. Caller-supplied organization IDs are identifiers, not proof of authorization.
 
-## 4. Reproducible benchmark
+## 4. Hybrid local and cloud storage
+
+SQLite remains the local edge-first write store. Migration v2 adds a durable cloud-sync outbox (sync timestamp, retry count and last error). `ainus/cloud_storage.py` provides a PostgreSQL replica; `ainus/sync.py` uploads batches with a stable organization/event uniqueness key. Cloud writes use `ON CONFLICT DO NOTHING`, and local rows are marked synced only after the cloud transaction commits. If the process stops after the cloud commit but before the local acknowledgement, retrying is safe and does not duplicate cloud rows. Network errors leave local events pending and record the failure.
+
+Neon is the selected zero-cost hosted PostgreSQL option for development. Current Free plan documentation lists 1 GB per project, 100 compute-hours per month, 5 GB network transfer per month, scale-to-zero after five idle minutes and a six-hour instant-restore history. The Free plan is not a production backup SLA. It can suspend compute when quota is exhausted. Keep local backups, export cloud backups independently and rehearse restores before relying on the replica. See the [Neon Free plan limits](https://neon.com/docs/introduction/plans) and [connection pooling guide](https://neon.com/docs/connect/connection-pooling).
+
+Set `AINUS_CLOUD_DATABASE_URL` to the pooled Neon connection string with `sslmode=require`. Install `pip install -e ".[cloud]"`, then run `python -m ainus.sync`. Never commit credentials. The cloud project must first be created by the account owner and its connection secret supplied. `GET /api/storage/stats` reports local outbox counts; it does not imply cloud connectivity unless configured and synchronized.
+
+The cloud replica currently contains canonical events only. Import-batch audit metadata, feedback, user profiles and model artifacts are not replicated yet. This is an explicit scope boundary.
+
+## 5. Reproducible benchmark
 
 The labelled benchmark pipeline is `ainus/ml/benchmark.py`. Its input is the same canonical event CSV format used by ingestion, with one additional `fault_label` column. This keeps source identity, site/asset identity, timestamps, quality and measurements consistent between stored observations and benchmark records.
 
@@ -90,7 +100,7 @@ python -m ainus.ml.benchmark --csv data/synthetic_benchmark.csv --output artifac
 
 Synthetic smoke-test scores are only a software test. They are not industrial evidence. For real experiments, record the dataset licence, version, checksum, sensor units, asset identity, label provenance and maintenance-event definition. Keep assets separated; do not randomly split overlapping windows from the same physical machine across train and test. Tune thresholds on validation data and keep a final untouched holdout.
 
-## 5. Research and implementation references
+## 6. Research and implementation references
 
 - Pandera's documentation describes explicit dataframe schema and data-level validation for scientific and production data pipelines: https://pandera.readthedocs.io/en/stable/
 - DuckDB documents explicit CSV and Parquet ingestion paths; it remains an option for offline analytics, not the transactional event store in this implementation: https://duckdb.org/docs/current/clients/python/data_ingestion
