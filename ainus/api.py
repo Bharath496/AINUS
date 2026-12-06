@@ -21,7 +21,6 @@ from .service import AINUSService
 from .simulator import ASSETS, make_observation
 
 service = AINUSService()
-feedback_records = []
 event_store = EventStore(settings.database_path)
 UserRole = Literal["operator", "technician", "maintenance_manager", "plant_manager"]
 MODEL_VERSION = "ainus-demo-baseline-v1"
@@ -63,6 +62,7 @@ def health():
         "safety": "human_review_required",
         "stored_sensor_events": event_store.count_events(),
         "stored_inference_runs": event_store.count_inference_runs(),
+        "stored_feedback_records": event_store.count_feedback(),
         "ingestion_enabled": settings.environment == "demo",
         "cloud_storage_configured": bool(settings.cloud_database_url),
         "cloud_sync": event_store.cloud_sync_stats(),
@@ -114,6 +114,7 @@ def storage_stats():
         "backend": "sqlite",
         "sensor_event_count": event_store.count_events(),
         "inference_run_count": event_store.count_inference_runs(),
+        "feedback_record_count": event_store.count_feedback(),
         "cloud_storage_configured": bool(settings.cloud_database_url),
         "cloud_sync": event_store.cloud_sync_stats(),
         "cloud_inference_sync": event_store.cloud_inference_sync_stats(),
@@ -250,15 +251,17 @@ def predict(observation: SensorObservation):
 
 @app.post("/api/feedback")
 def feedback(record: FeedbackRecord):
-    if len(feedback_records) >= max(1, settings.max_feedback_records):
-        feedback_records.pop(0)
+    if settings.environment != "demo":
+        raise HTTPException(status_code=503, detail="Authenticated feedback is not enabled yet.")
     item = record.model_dump()
     item["stored_as_training_label"] = False
-    feedback_records.append(item)
+    saved = event_store.save_feedback(item)
     return {
         "accepted": True,
+        "feedback_id": saved["feedback_id"],
+        "created_at": saved["created_at"],
         "message": (
-            "Feedback recorded for review; it is not automatically used as a training label."
+            "Feedback stored locally for review; it is not automatically used as a training label."
         ),
     }
 
@@ -289,5 +292,13 @@ async def events(user_role: UserRole = "operator"):
 
 
 @app.get("/api/feedback/summary")
-def feedback_summary():
-    return {"total": len(feedback_records), "records": feedback_records[-20:]}
+def feedback_summary(organization_id: str | None = None, limit: int = 20):
+    if settings.environment != "demo":
+        raise HTTPException(status_code=503, detail="Authenticated feedback history is not enabled yet.")
+    records = event_store.list_feedback(organization_id, limit)
+    return {
+        "total": event_store.count_feedback(organization_id),
+        "returned": len(records),
+        "records": records,
+        "note": "Feedback is stored locally and is not automatically used as a training label.",
+    }
