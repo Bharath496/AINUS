@@ -59,6 +59,9 @@ def dashboard():
 
 @app.get("/api/health")
 def health():
+    if settings.environment != "demo":
+        return {"status": "ok", "service": "AINUS", "mode": "authenticated",
+                "safety": "human_review_required"}
     return {
         "status": "ok",
         "service": "AINUS",
@@ -68,7 +71,7 @@ def health():
         "stored_sensor_events": event_store.count_events(),
         "stored_inference_runs": event_store.count_inference_runs(),
         "stored_feedback_records": event_store.count_feedback(),
-        "ingestion_enabled": settings.environment == "demo",
+        "ingestion_enabled": True,
         "cloud_storage_configured": bool(settings.cloud_database_url),
         "cloud_sync": event_store.cloud_sync_stats(),
         "cloud_inference_sync": event_store.cloud_inference_sync_stats(),
@@ -114,6 +117,10 @@ async def ingest_csv(request: Request, filename: str = "upload.csv"):
 
 @app.get("/api/storage/stats")
 def storage_stats():
+    identity = require_api_access()
+    if identity:
+        return {"backend": "sqlite", "cloud_storage_configured": bool(settings.cloud_database_url),
+                "note": "Detailed cross-tenant storage counts are available only in demo mode."}
     return {
         "backend": "sqlite",
         "sensor_event_count": event_store.count_events(),
@@ -246,6 +253,7 @@ def predict_stored_event(
 
 @app.post("/api/predict")
 def predict(observation: SensorObservation):
+    require_api_access()
     return service.predict(observation)
 
 
@@ -267,6 +275,8 @@ def feedback(record: FeedbackRecord):
 
 @app.get("/api/events")
 async def events(user_role: UserRole = "operator"):
+    if settings.environment != "demo":
+        raise HTTPException(status_code=503, detail="Synthetic server-sent event stream is demo-only.")
     async def generate():
         tick = 0
         while True:
@@ -292,7 +302,9 @@ async def events(user_role: UserRole = "operator"):
 
 @app.get("/api/feedback/summary")
 def feedback_summary(organization_id: str | None = None, limit: int = 20):
-    require_api_access()
+    identity = require_api_access()
+    if identity:
+        organization_id = identity.organization_id
     records = event_store.list_feedback(organization_id, limit)
     return {
         "total": event_store.count_feedback(organization_id),
