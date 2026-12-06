@@ -6,6 +6,7 @@ services:
     environment:
       AINUS_ENV: demo
       AINUS_DATABASE_PATH: /app/data/ainus.sqlite3
+      AINUS_CLOUD_DATABASE_URL: ${AINUS_CLOUD_DATABASE_URL:-}
     volumes:
       - ainus-data:/app/data
     restart: unless-stopped
