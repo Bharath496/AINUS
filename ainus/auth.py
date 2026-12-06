@@ -49,12 +49,14 @@ def verify_bearer_token(token: str) -> VerifiedIdentity:
     return VerifiedIdentity(subject=subject, organization_id=organization_id, roles=tuple(roles))
 
 
-def require_api_access() -> VerifiedIdentity | None:
+def require_api_access(allowed_roles: tuple[str, ...] = ()) -> VerifiedIdentity | None:
     if settings.environment == "demo":
         return None
     identity = current_identity.get()
     if identity is None:
         raise HTTPException(status_code=401, detail="Verified OIDC authentication is required.")
+    if allowed_roles and not set(allowed_roles).intersection(identity.roles):
+        raise HTTPException(status_code=403, detail="Your verified role is not permitted to perform this action.")
     return identity
 
 
