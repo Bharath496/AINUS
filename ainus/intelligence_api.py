@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .config import settings
 from .audit import AuditStore
 from .auth import require_api_access
+from .resource_access import require_entity_access
 from .reasoning import build_recommendations
 from .risk import assess_early_risk
 from .learning import build_learning_path
@@ -73,6 +74,11 @@ def _require_demo(*roles: str) -> None:
     require_api_access(tuple(roles))
 
 
+def _require_entity(item_org: str, entity_type: str, entity_id: str, *roles: str) -> None:
+    require_entity_access(item_org, entity_type, entity_id,
+                          database_path=settings.database_path, allow_roles=tuple(roles))
+
+
 @router.get("/audit/events")
 def audit_events(limit: int = 100):
     identity = require_api_access(("org_admin", "platform_admin"))
@@ -105,7 +111,7 @@ def create_or_update_profile(item: EntityProfileInput):
 
 @router.get("/profiles/{entity_type}/{entity_id}")
 def get_profile(entity_type: str, entity_id: str, organization_id: str):
-    _require_demo("org_admin", "platform_admin", "educator", "operator", "technician")
+    _require_entity(organization_id, entity_type, entity_id, "educator", "operator", "technician")
     if entity_type in {"individual", "learner"}:
         purpose = "personalization" if entity_type == "individual" else "learning_analytics"
         if not consent_store.is_granted(organization_id, entity_type, entity_id, purpose):
@@ -210,13 +216,13 @@ def recommendation_feedback_summary(entity_type: str, entity_id: str, organizati
 
 @router.get("/privacy/export/{entity_type}/{entity_id}")
 def export_entity_data(entity_type: str, entity_id: str, organization_id: str):
-    _require_demo("org_admin", "platform_admin")
+    _require_entity(organization_id, entity_type, entity_id)
     return {**store.export_entity(organization_id, entity_type, entity_id), "feedback": feedback_store.export_entity(organization_id, entity_type, entity_id), "relationships": graph_store.neighborhood(organization_id, entity_type, entity_id), "recommendation_history": recommendation_store.list_runs(organization_id, entity_type, entity_id)}
 
 
 @router.delete("/privacy/entity/{entity_type}/{entity_id}")
 def delete_entity_data(entity_type: str, entity_id: str, organization_id: str):
-    _require_demo("org_admin", "platform_admin")
+    _require_entity(organization_id, entity_type, entity_id)
     removed_feedback = feedback_store.delete_entity(organization_id, entity_type, entity_id)
     removed_consent = consent_store.delete_entity(organization_id, entity_type, entity_id)
     removed_edges = graph_store.delete_entity(organization_id, entity_type, entity_id)
@@ -227,8 +233,13 @@ def delete_entity_data(entity_type: str, entity_id: str, organization_id: str):
 
 @router.post("/consent")
 def record_consent(item: ConsentReceiptInput):
-    _require_demo("org_admin", "platform_admin", "educator", "guardian")
-    return consent_store.record(item.model_dump())
+    identity = require_api_access(("org_admin", "platform_admin", "educator", "guardian"))
+    _require_entity(item.organization_id, item.entity_type, item.entity_id,
+                    "educator" if item.entity_type == "learner" else "operator")
+    payload = item.model_dump()
+    if identity is not None:
+        payload["recorded_by"] = identity.subject
+    return consent_store.record(payload)
 
 
 @router.get("/consent/{entity_type}/{entity_id}")
