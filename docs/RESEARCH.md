@@ -32,6 +32,9 @@ Dataset ingestion must record source, licence, version, checksum, feature schema
 
 These are candidate validation datasets, not datasets already downloaded or integrated. Check the source page and terms again before each use; record exact version and checksum.
 
+### Industrial asset condition monitoring
+- **UCI Condition Monitoring of Hydraulic Systems (CC BY 4.0):** 2,205 experimental 60-second hydraulic test-rig cycles with 17 sensor channels and cycle-level cooler, valve, pump and accumulator condition labels. It is laboratory/testbed data, not field plant data. Raw sensor files are tab-delimited cycle matrices; `profile.txt` contains five target/status columns. The stable flag is `0` for stable conditions and `1` when static conditions may not yet have been reached. https://archive.ics.uci.edu/dataset/447/condition+monitoring+of+hydraulic+systems
+
 ### Personalized behaviour and anomaly detection
 - **UCI HARTH (CC BY 4.0):** 22 participants, two body-worn accelerometers, 50 Hz, professionally annotated free-living activities. Suitable for subject-held-out activity-pattern modelling and per-subject baselines. It is activity recognition data, not health diagnosis or preference ground truth. https://archive.ics.uci.edu/dataset/779/harth
 - **UCI Human Activity Recognition Using Smartphones (CC BY 4.0):** 30 volunteers, six activities, inertial sensor windows and subject IDs. Suitable as a smaller reproducible subject-disjoint baseline. https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones
@@ -45,6 +48,7 @@ These are candidate validation datasets, not datasets already downloaded or inte
 ### Implemented adapter baseline (not yet a validated model result)
 
 - `ainus.dataset_validation.load_oulad_examples` reads the official `studentInfo.csv` and `studentVle.csv` tables, aggregates VLE clicks only through a configured course-day cutoff, maps Fail/Withdrawn versus Pass/Distinction, and excludes unknown outcomes. Demographic columns are intentionally not included in model features.
+- `ainus.dataset_validation.load_hydraulic_examples` reads all 17 UCI hydraulic channel matrices and the five-column profile file, extracts mean/std/min/max/RMS/delta features per cycle, and by default retains only stable cycles (`stable_flag == 0`). Its evaluation uses a strictly later chronological holdout for valve-condition classification. This test-rig dataset is not field deployment evidence.
 - `ainus.dataset_validation.iter_harth_rows` streams subject-labelled rows from the official per-subject HARTH CSV files and validates the timestamp, six accelerometer axes and activity label.
 - `group_holdout_split` makes deterministic, group-disjoint partitions (learner ID for OULAD; subject ID for HARTH). This is a split utility, not evidence that a trained model generalizes.
 - `binary_classification_metrics` reports confusion matrix, accuracy, balanced accuracy, precision, recall, F1 and Brier score. Brier score is a calibration metric only if the supplied scores are calibrated probabilities.
@@ -58,6 +62,7 @@ Run the baseline evaluator after downloading the original CSV files from the off
 ```bash
 python scripts/validate_public_datasets.py --oulad-dir /path/to/oulad
 python scripts/validate_public_datasets.py --harth-dir /path/to/harth --harth-sample-every 100
+python scripts/validate_public_datasets.py --hydraulic-dir /path/to/hydraulic
 ```
 
 The CLI emits source-file SHA-256 hashes and a deterministic group-held-out Random Forest report. OULAD features are limited to VLE activity through the configured cutoff day; learner IDs remain disjoint across partitions. HARTH is sampled at a fixed stride and split by subject. These are reproducible baseline experiments, not a multi-seed benchmark, calibration study or external validation. Run multiple seeds and preserve an untouched final holdout before drawing performance conclusions.
