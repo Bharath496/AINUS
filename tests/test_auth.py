@@ -56,3 +56,21 @@ def test_oidc_verification_rejects_missing_organization_claim(monkeypatch):
     }, private_key, algorithm="RS256")
     with pytest.raises(ValueError, match="organization_id or org_id"):
         auth.verify_bearer_token(token)
+
+
+def test_oidc_middleware_rejects_cross_tenant_query_and_missing_bearer(monkeypatch):
+    from fastapi.testclient import TestClient
+    from ainus.api import app
+
+    monkeypatch.setattr(auth, "settings", SimpleNamespace(environment="production"))
+    monkeypatch.setattr(auth, "verify_bearer_token", lambda token: auth.VerifiedIdentity(
+        subject="user-123", organization_id="org-allowed", roles=("operator",)
+    ))
+    client = TestClient(app)
+    missing = client.get("/api/intelligence/summary")
+    assert missing.status_code == 401
+    mismatch = client.get(
+        "/api/intelligence/consent/individual/person-1?organization_id=org-other&purpose=personalization",
+        headers={"Authorization": "Bearer valid-test-token"},
+    )
+    assert mismatch.status_code == 403
