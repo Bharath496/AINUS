@@ -15,14 +15,14 @@
 - [x] SQLite durable event storage, versioned migration, idempotency, indexes and atomic batch persistence
 - [x] Strict CSV ingestion with row validation, line-level errors, duplicate detection and single-organization batch enforcement
 - [x] Reproducible asset-held-out benchmark with fixed seed, majority baseline, Random Forest metrics, dataset checksum and report
-- [ ] PostgreSQL/TimescaleDB production storage and migrations
+- [x] PostgreSQL cloud replica adapter and idempotent SQLite outbox sync (Neon-compatible; requires user-provisioned free project)\n- [ ] PostgreSQL/TimescaleDB production primary storage, tenant isolation and cloud migrations
 - [ ] Configurable source-specific CSV mapping, unit normalization and richer data-quality profiles
 - [ ] Repeated group cross-validation, temporal holdout and model/data registry
 
 ## Stage 2 — Real-time integrations
 - [ ] MQTT adapter with authentication and topic allowlists
 - [ ] Backpressure, retries, idempotency and dead-letter handling
-- [ ] Streaming persistence and replay
+- [x] Stored canonical-event to unit-aware ML inference adapter and demo API endpoint\n- [ ] Streaming persistence and replay
 - [ ] Alert delivery, acknowledgement and escalation
 
 ## Stage 3 — Research-grade intelligence
@@ -44,7 +44,7 @@
 - [ ] Threat model and security review
 - [ ] Load, failure-recovery and resilience testing
 - [ ] Model monitoring, rollback and human override
-- [ ] Deployment runbooks, backups and disaster recovery
+- [ ] Scheduled independent cloud backups and verified restore drills\n- [ ] Deployment runbooks, backups and disaster recovery
 - [ ] Pilot acceptance criteria and operational support model
 
 ## Stage 6 — Multi-industry expansion
