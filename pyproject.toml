@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ainus"
 version = "0.1.0"
-description = "Adaptive Industrial Intelligence Platform"
+description = "Unified personalized, risk, adaptive-learning and anomaly intelligence platform"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["fastapi>=0.115,<1.0", "uvicorn[standard]>=0.30,<1.0", "pydantic>=2.8,<3.0", "numpy>=1.26,<3.0", "scikit-learn>=1.5,<2.0", "joblib>=1.3,<2.0", "python-dotenv>=1.0,<2.0"]
