@@ -2,7 +2,7 @@ services:
   ainus:
     build: .
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       AINUS_ENV: demo
       AINUS_DATABASE_PATH: /app/data/ainus.sqlite3
