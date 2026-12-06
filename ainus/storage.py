@@ -33,6 +33,7 @@ class EventStore:
 
     def _migrate(self):
         with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS schema_migrations (
                     version INTEGER PRIMARY KEY,
@@ -44,9 +45,8 @@ class EventStore:
                 for row in connection.execute("SELECT version FROM schema_migrations")
             }
             if 1 not in applied:
-                connection.executescript(
-                    """
-                    CREATE TABLE sensor_events (
+                connection.execute(
+                    """CREATE TABLE sensor_events (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         event_id TEXT NOT NULL,
                         organization_id TEXT NOT NULL,
@@ -60,12 +60,18 @@ class EventStore:
                         event_json TEXT NOT NULL,
                         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         UNIQUE (organization_id, event_id)
-                    );
-                    CREATE INDEX idx_events_asset_time
-                        ON sensor_events (organization_id, asset_id, observed_at);
-                    CREATE INDEX idx_events_site_time
-                        ON sensor_events (organization_id, site_id, observed_at);
-                    CREATE TABLE csv_import_batches (
+                    )"""
+                )
+                connection.execute(
+                    """CREATE INDEX idx_events_asset_time
+                    ON sensor_events (organization_id, asset_id, observed_at)"""
+                )
+                connection.execute(
+                    """CREATE INDEX idx_events_site_time
+                    ON sensor_events (organization_id, site_id, observed_at)"""
+                )
+                connection.execute(
+                    """CREATE TABLE csv_import_batches (
                         batch_id TEXT PRIMARY KEY,
                         organization_id TEXT NOT NULL,
                         source_name TEXT NOT NULL,
@@ -74,8 +80,7 @@ class EventStore:
                         duplicate_rows INTEGER NOT NULL,
                         rejected_rows INTEGER NOT NULL,
                         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-                    );
-                    """
+                    )"""
                 )
                 connection.execute(
                     "INSERT INTO schema_migrations(version, applied_at) VALUES (1, CURRENT_TIMESTAMP)"
