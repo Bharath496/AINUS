@@ -122,6 +122,20 @@ The current Neon Free plan is suitable for development and a small pilot, not a 
 
 For Docker Compose, export `AINUS_CLOUD_DATABASE_URL` before `docker compose up`. SQLite remains in the Docker named volume when cloud credentials are absent.
 
+Create a consistent local SQLite snapshot with an integrity check and SHA-256 manifest:
+
+```bash
+python -m ainus.backup --output-dir backups/local --keep 14
+```
+
+Create and verify an independent local archive of the cloud PostgreSQL database (requires PostgreSQL client tools `pg_dump` and `pg_restore`, and the direct, non-pooler Neon connection string):
+
+```bash
+python -m ainus.cloud_backup --output-dir backups/cloud --keep 14
+```
+
+The two backup commands are manual/schedulable utilities, not background services. Schedule them on a machine that remains available, copy backups to a second independent location, protect the files with OS disk encryption, and perform periodic restore drills. A backup file on the same device is not a disaster-recovery copy.
+
 ## Stored-event inference
 
 After canonical events are imported, infer directly from a stored event:
