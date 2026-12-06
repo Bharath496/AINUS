@@ -23,6 +23,9 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
+# PowerShell: $env:AINUS_ENV="demo"
+# Windows cmd: set AINUS_ENV=demo
+# macOS/Linux: export AINUS_ENV=demo
 uvicorn ainus.api:app --reload
 ```
 
@@ -87,7 +90,7 @@ Example `POST /api/events/ingest`:
 
 Sensor events are persisted in SQLite, configured by `AINUS_DATABASE_PATH` (default `data/ainus.sqlite3`). Docker Compose uses a named volume. Current rolling asset profiles and feedback remain in process memory. SQLite is a local single-node foundation; it is not the final production multi-tenant database.
 
-Ingestion endpoints are deliberately enabled only when `AINUS_ENV=demo`, the default local mode. Authentication, authorization, server-side tenant resolution, encrypted production storage, retention/deletion policies and production deployment controls are not implemented. **Do not expose demo ingestion endpoints publicly or submit confidential real-plant data.** See [DATA_FOUNDATION.md](docs/DATA_FOUNDATION.md) and [SECURITY.md](docs/SECURITY.md).
+Ingestion endpoints are deliberately enabled only when `AINUS_ENV=demo`. The application defaults to `AINUS_ENV=production` (fail closed); Docker Compose explicitly selects demo mode for local use. Authentication, authorization, server-side tenant resolution, encrypted production storage, retention/deletion policies and production deployment controls are not implemented. **Do not expose demo ingestion endpoints publicly or submit confidential real-plant data.** See [DATA_FOUNDATION.md](docs/DATA_FOUNDATION.md) and [SECURITY.md](docs/SECURITY.md).
 
 ## Research and documentation
 
