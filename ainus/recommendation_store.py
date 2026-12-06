@@ -44,16 +44,17 @@ class RecommendationStore:
         now = datetime.now(timezone.utc).isoformat()
         payload = json.dumps(result, sort_keys=True, separators=(",", ":"))
         with self._connection() as db:
-            db.execute("""INSERT OR IGNORE INTO recommendation_runs
+            cursor = db.execute("""INSERT OR IGNORE INTO recommendation_runs
                 (organization_id, entity_type, entity_id, domain, observation_id, engine_version, result_json, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 (organization_id, entity_type, entity_id, domain, observation_id, engine_version, payload, now))
+            inserted = cursor.rowcount == 1
             row = db.execute("""SELECT id, result_json, created_at FROM recommendation_runs
                 WHERE organization_id=? AND entity_type=? AND entity_id=? AND domain=?
                 AND observation_id=? AND engine_version=?""",
                 (organization_id, entity_type, entity_id, domain, observation_id, engine_version)).fetchone()
         return {"recommendation_run_id": int(row["id"]), "created_at": row["created_at"],
-                "duplicate": row["created_at"] != now, "result": json.loads(row["result_json"])}
+                "duplicate": not inserted, "result": json.loads(row["result_json"])}
 
     def list_runs(self, organization_id: str, entity_type: str, entity_id: str, limit: int = 50) -> list[dict]:
         bounded = max(1, min(limit, 200))
