@@ -66,8 +66,9 @@ def test_sqlite_event_store_persists_and_deduplicates(tmp_path):
     second = import_csv_text(csv_text(), store)
     assert first["accepted_rows"] == 1
     assert second["duplicate_rows"] == 1
-    assert store.count_events("org-a") == 1
-    assert store.list_events("org-a")[0]["asset_id"] == "motor-1"
+    reopened = EventStore(path)
+    assert reopened.count_events("org-a") == 1
+    assert reopened.list_events("org-a")[0]["asset_id"] == "motor-1"
 
 
 def test_csv_rejects_mixed_organizations_before_writing(tmp_path):
@@ -82,7 +83,8 @@ def test_csv_rejects_mixed_organizations_before_writing(tmp_path):
     assert store.count_events() == 0
 
 
-def test_csv_api_imports_and_reports_duplicates():
+def test_csv_api_imports_and_reports_duplicates(tmp_path, monkeypatch):
+    monkeypatch.setattr("ainus.api.event_store", EventStore(tmp_path / "api.sqlite3"))
     with TestClient(app) as client:
         payload = csv_text()
         first = client.post("/api/ingest/csv?filename=fixture.csv", content=payload)
