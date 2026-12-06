@@ -23,6 +23,8 @@ service = AINUSService()
 feedback_records = []
 event_store = EventStore(settings.database_path)
 UserRole = Literal["operator", "technician", "maintenance_manager", "plant_manager"]
+MODEL_VERSION = "ainus-demo-baseline-v1"
+
 
 
 def encode_sse(payload: dict) -> str:
@@ -115,6 +117,54 @@ def storage_stats():
     }
 
 
+@app.get("/api/sources/health")
+def source_health(organization_id: str, stale_after_seconds: int = 300):
+    if settings.environment != "demo":
+        raise HTTPException(status_code=503, detail="Authenticated source monitoring is not enabled yet.")
+    return {
+        "organization_id": organization_id,
+        "stale_after_seconds": max(1, min(stale_after_seconds, 86400)),
+        "sources": event_store.source_health(organization_id, stale_after_seconds),
+        "note": "Source health is derived from locally received events; no heartbeat protocol is configured yet.",
+    }
+
+
+@app.post("/api/inference/replay")
+def replay_unprocessed_events(
+    organization_id: str,
+    user_role: UserRole = "operator",
+    limit: int = 100,
+):
+    if settings.environment != "demo":
+        raise HTTPException(status_code=503, detail="Authenticated replay is not enabled yet.")
+    bounded_limit = max(1, min(limit, 200))
+    pending = event_store.list_unpredicted_events(organization_id, MODEL_VERSION, bounded_limit)
+    completed = []
+    rejected = []
+    for item in pending:
+        try:
+            event = CanonicalSensorEvent.model_validate(item["event"])
+            observation = event_to_observation(event, user_role=user_role)
+            prediction = service.predict(observation)
+            saved = event_store.save_inference(
+                organization_id, event.event_id, event.asset_id, MODEL_VERSION, prediction
+            )
+            completed.append({
+                "event_id": event.event_id,
+                "inference_run_id": saved["run_id"],
+                "created_at": saved["created_at"],
+            })
+        except ValueError as error:
+            rejected.append({"event_id": item["event_id"], "reason": str(error)})
+    return {
+        "model_version": MODEL_VERSION,
+        "scanned": len(pending),
+        "completed": completed,
+        "rejected": rejected,
+        "remaining_note": "Call replay again to process the next bounded batch." if len(pending) == bounded_limit else None,
+    }
+
+
 @app.post("/api/events/{event_id}/predict")
 def predict_stored_event(
     event_id: str,
@@ -128,14 +178,33 @@ def predict_stored_event(
     if payload is None:
         raise HTTPException(status_code=404, detail="Stored event not found.")
     event = CanonicalSensorEvent.model_validate(payload)
+    existing = event_store.get_inference(organization_id, event_id, MODEL_VERSION)
+    if existing is not None:
+        return {
+            "event_id": event.event_id,
+            "observed_at": event.observed_at.isoformat(),
+            "model_version": MODEL_VERSION,
+            "inference_run_id": existing["run_id"],
+            "inference_created_at": existing["created_at"],
+            "cached": True,
+            "prediction": existing["prediction"],
+        }
     try:
         observation = event_to_observation(event, user_role=user_role, user_id=user_id)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    prediction = service.predict(observation)
+    saved = event_store.save_inference(
+        organization_id, event_id, event.asset_id, MODEL_VERSION, prediction
+    )
     return {
         "event_id": event.event_id,
         "observed_at": event.observed_at.isoformat(),
-        "prediction": service.predict(observation),
+        "model_version": MODEL_VERSION,
+        "inference_run_id": saved["run_id"],
+        "inference_created_at": saved["created_at"],
+        "cached": False,
+        "prediction": saved["prediction"],
     }
 
 
