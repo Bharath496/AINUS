@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 
+from .config import settings
 from .event_schema import CanonicalSensorEvent
 from .storage import EventStore
 
@@ -119,14 +120,14 @@ def main():
     parser = argparse.ArgumentParser(
         description="Persist canonical AINUS events from a TLS MQTT broker."
     )
-    parser.add_argument("--database", default=os.getenv("AINUS_DATABASE_PATH", "data/ainus.sqlite3"))
+    parser.add_argument("--database", default=settings.database_path)
     parser.add_argument("--broker-url", default=os.getenv("AINUS_MQTT_BROKER_URL", ""))
     parser.add_argument("--username", default=os.getenv("AINUS_MQTT_USERNAME", ""))
     parser.add_argument("--password", default=os.getenv("AINUS_MQTT_PASSWORD", ""))
     parser.add_argument("--client-id", default=os.getenv("AINUS_MQTT_CLIENT_ID", "ainus-edge-01"))
     parser.add_argument("--ca-file", default=os.getenv("AINUS_MQTT_CA_FILE") or None)
     args = parser.parse_args()
-    if os.getenv("AINUS_ENV", "production") != "demo":
+    if settings.environment != "demo":
         parser.error("MQTT ingestion is demo-only until authenticated tenant authorization is implemented")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     store = EventStore(args.database)
