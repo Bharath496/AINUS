@@ -2,6 +2,7 @@
 import hashlib
 import json
 import sqlite3
+from uuid import uuid4
 from datetime import datetime, timezone
 from contextlib import contextmanager
 from pathlib import Path
@@ -180,6 +181,27 @@ class EventStore:
                 )
                 connection.execute(
                     "INSERT INTO schema_migrations(version, applied_at) VALUES (5, CURRENT_TIMESTAMP)"
+                )
+
+            if 6 not in applied:
+                connection.execute(
+                    """CREATE TABLE IF NOT EXISTS feedback_records (
+                        id TEXT PRIMARY KEY,
+                        organization_id TEXT NOT NULL,
+                        asset_id TEXT NOT NULL,
+                        observation_id TEXT NOT NULL,
+                        outcome TEXT NOT NULL,
+                        reviewer_role TEXT NOT NULL,
+                        feedback_json TEXT NOT NULL,
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )"""
+                )
+                connection.execute(
+                    """CREATE INDEX IF NOT EXISTS idx_feedback_org_time
+                    ON feedback_records (organization_id, created_at DESC)"""
+                )
+                connection.execute(
+                    "INSERT INTO schema_migrations(version, applied_at) VALUES (6, CURRENT_TIMESTAMP)"
                 )
 
     @staticmethod
@@ -509,6 +531,62 @@ class EventStore:
                 "status": "stale" if age_seconds > threshold else "receiving",
             })
         return result
+
+    def save_feedback(self, record: dict) -> dict:
+        feedback_id = str(uuid4())
+        payload = dict(record)
+        payload["feedback_id"] = feedback_id
+        with self._connection() as connection:
+            connection.execute(
+                """INSERT INTO feedback_records
+                (id, organization_id, asset_id, observation_id, outcome,
+                 reviewer_role, feedback_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    feedback_id, payload["organization_id"], payload["asset_id"],
+                    payload["observation_id"], payload["outcome"],
+                    payload["reviewer_role"],
+                    json.dumps(payload, separators=(",", ":"), sort_keys=True),
+                ),
+            )
+            row = connection.execute(
+                "SELECT created_at FROM feedback_records WHERE id = ?",
+                (feedback_id,),
+            ).fetchone()
+        return {"feedback_id": feedback_id, "created_at": row["created_at"]}
+
+    def list_feedback(self, organization_id: str | None = None, limit: int = 20) -> list[dict]:
+        bounded_limit = max(1, min(limit, 100))
+        with self._connection() as connection:
+            if organization_id:
+                rows = connection.execute(
+                    """SELECT feedback_json, created_at FROM feedback_records
+                    WHERE organization_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?""",
+                    (organization_id, bounded_limit),
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    """SELECT feedback_json, created_at FROM feedback_records
+                    ORDER BY created_at DESC, rowid DESC LIMIT ?""",
+                    (bounded_limit,),
+                ).fetchall()
+        return [
+            {**json.loads(row["feedback_json"]), "created_at": row["created_at"]}
+            for row in rows
+        ]
+
+    def count_feedback(self, organization_id: str | None = None) -> int:
+        with self._connection() as connection:
+            if organization_id:
+                row = connection.execute(
+                    "SELECT COUNT(*) AS count FROM feedback_records WHERE organization_id = ?",
+                    (organization_id,),
+                ).fetchone()
+            else:
+                row = connection.execute(
+                    "SELECT COUNT(*) AS count FROM feedback_records"
+                ).fetchone()
+        return int(row["count"])
 
     def record_mqtt_rejection(self, topic: str, payload: bytes, error: str) -> None:
         digest = hashlib.sha256(payload).hexdigest()
