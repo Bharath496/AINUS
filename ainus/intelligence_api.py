@@ -2,6 +2,8 @@
 from fastapi import APIRouter, HTTPException
 
 from .config import settings
+from .reasoning import build_recommendations
+from .risk import assess_early_risk
 from .intelligence import (
     BehaviourObservation, EntityProfileInput, IntelligenceStore, LearningAttempt,
 )
@@ -54,3 +56,26 @@ def record_observation(item: BehaviourObservation):
 def record_learning_attempt(item: LearningAttempt):
     _require_demo()
     return store.record_learning_attempt(item)
+
+
+@router.post("/assess")
+def assess_entity(item: BehaviourObservation):
+    _require_demo()
+    observation = store.observe(item)
+    history = store.recent_observations(
+        item.organization_id, item.entity_type, item.entity_id, item.domain, 100
+    )
+    prior = [row["features"] for row in history if row["observation_id"] != item.observation_id]
+    risk = assess_early_risk(prior, item.features)
+    recommendations = build_recommendations(
+        entity_type=item.entity_type,
+        domain=item.domain,
+        assessments=observation["feature_assessments"],
+        context={"baseline_samples": len(prior)},
+    )
+    return {
+        "observation": observation,
+        "early_risk": risk,
+        "recommendation_engine": recommendations,
+        "human_review_required": True,
+    }
