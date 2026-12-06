@@ -136,6 +136,16 @@ python -m ainus.cloud_backup --output-dir backups/cloud --keep 14
 
 The two backup commands are manual/schedulable utilities, not background services. Schedule them on a machine that remains available, copy backups to a second independent location, protect the files with OS disk encryption, and perform periodic restore drills. A backup file on the same device is not a disaster-recovery copy.
 
+## MQTT edge connector
+
+A separately runnable TLS MQTT subscriber is available for controlled demo integration. Install `pip install -e ".[mqtt]"`, configure the broker URL, unique client ID and per-client username/password in the ignored `.env` file, set `AINUS_ENV=demo`, then run:
+
+```bash
+python -m ainus.mqtt_ingest
+```
+
+It subscribes to the fixed AINUS event topic, validates that topic identity matches the canonical payload, and persists locally before acknowledging QoS 1 messages. Invalid messages are written to a durable dead-letter audit table without storing their raw payload. Live broker authentication, ACLs, reconnect behavior and OT network approval still require testing with a site-approved broker. This is not a production PLC/SCADA connection.
+
 ## Stored-event inference
 
 After canonical events are imported, infer directly from a stored event:
