@@ -5,7 +5,8 @@ AINUS has a local synthetic-data demo mode, durable SQLite event/inference stora
 
 ## Required before real data
 - [x] Verify OIDC bearer tokens and match request organization IDs to verified tenant claims at the API boundary.
-- [ ] Enforce RBAC roles and least-privilege permissions for every route and resource.
+- [x] Apply route-level role gates for platform_admin, org_admin, operator, technician, educator and guardian claims.
+- [ ] Enforce resource-level ownership, learner-self access, asset assignments and per-record least privilege.
 - [ ] Derive tenant identity directly in every persistence operation and add database-level row security.
 - Apply least-privilege roles to assets, maintenance records and feedback.
 - Encrypt transport and storage; keep secrets out of source control.
