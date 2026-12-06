@@ -20,7 +20,7 @@ The simulator and generated benchmark data are **synthetic**. They are software 
 
 ```bash
 python -m venv .venv
-# Windows: .venv\\Scripts\\activate
+# Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
 uvicorn ainus.api:app --reload
