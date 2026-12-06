@@ -14,6 +14,7 @@ class Settings:
     database_path: str = os.getenv("AINUS_DATABASE_PATH", "data/ainus.sqlite3")
     max_csv_bytes: int = int(os.getenv("AINUS_MAX_CSV_BYTES", "10485760"))
     cloud_database_url: str = os.getenv("AINUS_CLOUD_DATABASE_URL", "")
+    cloud_backup_database_url: str = os.getenv("AINUS_CLOUD_BACKUP_DATABASE_URL", "")
 
 
 settings = Settings()
