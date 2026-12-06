@@ -1,7 +1,7 @@
 import asyncio
 import json
-from datetime import datetime, timezone
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
@@ -12,8 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .event_schema import CanonicalSensorEvent
 from .ingestion import import_csv_text
-from .storage import EventStore
 from .schemas import FeedbackRecord, SensorObservation
+from .storage import EventStore
 from .service import AINUSService
 from .simulator import ASSETS, make_observation
 
@@ -68,7 +68,6 @@ def assets():
     }
 
 
-
 @app.post("/api/events/ingest")
 def ingest_event(event: CanonicalSensorEvent):
     if settings.environment != "demo":
@@ -100,7 +99,6 @@ async def ingest_csv(request: Request, filename: str = "upload.csv"):
 def storage_stats():
     return {
         "backend": "sqlite",
-        "database_path": settings.database_path,
         "sensor_event_count": event_store.count_events(),
         "note": "Local demo storage; do not expose without authentication and tenant authorization.",
     }
