@@ -74,3 +74,16 @@ def test_cloud_store_requires_tls_before_attempting_network_connection():
 
     with pytest.raises(ValueError, match="TLS"):
         PostgresCloudStore("postgresql://user:password@host.example/db")
+
+
+
+def test_cloud_backup_requires_direct_tls_connection():
+    import pytest
+
+    from ainus.cloud_backup import backup_cloud
+
+    with pytest.raises(ValueError, match="direct"):
+        backup_cloud(
+            "postgresql://user:password@ep-example-pooler.region.aws.neon.tech/db?sslmode=require",
+            "backups",
+        )
