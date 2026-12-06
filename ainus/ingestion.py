@@ -31,6 +31,7 @@ def import_csv_text(
     accepted = duplicates = rejected = total = 0
     errors = []
     organization_ids = set()
+    staged_events = []
 
     for line_number, row in enumerate(reader, start=2):
         total += 1
@@ -58,10 +59,7 @@ def import_csv_text(
                 metadata={"import_batch_id": batch_id, "source_name": source_name},
             )
             organization_ids.add(event.organization_id)
-            if store.insert_event(event):
-                accepted += 1
-            else:
-                duplicates += 1
+            staged_events.append(event)
         except (ValueError, TypeError, json.JSONDecodeError, ValidationError) as error:
             rejected += 1
             errors.append({"line": line_number, "error": str(error)[:500]})
