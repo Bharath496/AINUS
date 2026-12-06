@@ -3,26 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="AINUS adaptive industrial intelligence dashboard">
-  <title>AINUS — Operational Intelligence</title>
+  <meta name="description" content="AINUS unified personalized, risk, learning and anomaly intelligence dashboard">
+  <title>AINUS — Unified Intelligence</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark">A</span>
-      <div><strong>AINUS</strong><small>ADAPTIVE INDUSTRIAL INTELLIGENCE</small></div>
+      <div><strong>AINUS</strong><small>UNIFIED INTELLIGENCE PLATFORM</small></div>
     </div>
     <div class="status"><i></i><span id="connection">Connecting to demo stream</span></div>
   </header>
   <main>
     <section class="intro">
       <div>
-        <p class="eyebrow">OPERATIONS / OVERVIEW</p>
-        <h1>Operational intelligence</h1>
-        <p class="muted">Asset-aware monitoring, anomaly signals and human-reviewed recommendations.</p>
+        <p class="eyebrow">AINUS / INTELLIGENCE OVERVIEW</p>
+        <h1>One platform. Four intelligence systems.</h1>
+        <p class="muted">Personalize, anticipate risk, adapt learning and detect what is unusual for each entity.</p>
       </div>
       <span class="demo-tag">SYNTHETIC DEMO DATA</span>
+    </section>
+    <section class="domain-grid" aria-label="AINUS intelligence systems">
+      <article class="domain-card"><span class="domain-index">01</span><div><h2>Personalized intelligence</h2><p>Learn individual and organizational patterns to tailor predictions and recommendations.</p></div><small class="domain-state foundation">FOUNDATION</small></article>
+      <article class="domain-card"><span class="domain-index">02</span><div><h2>Early risk detection</h2><p>Identify concerning changes and surface preventive actions with evidence and uncertainty.</p></div><small class="domain-state foundation">FOUNDATION</small></article>
+      <article class="domain-card"><span class="domain-index">03</span><div><h2>Adaptive learning</h2><p>Track skill-level progress, reveal knowledge gaps and adapt the next learning step.</p></div><small class="domain-state experimental">EXPERIMENTAL</small></article>
+      <article class="domain-card"><span class="domain-index">04</span><div><h2>Personalized anomaly detection</h2><p>Compare behaviour with each entity's own baseline instead of relying only on global thresholds.</p></div><small class="domain-state active">ASSET DEMO ACTIVE</small></article>
     </section>
     <section class="metrics">
       <article class="metric"><span>Assets monitored</span><strong id="asset-count">—</strong><small>Simulated assets</small></article>
@@ -72,7 +78,7 @@
       </div>
       <div id="assessment" class="empty">No assessment received yet.</div>
     </section>
-    <p class="disclaimer">Safety notice: AINUS is a research demonstration using synthetic data. It does not connect to or control machinery. Risk scores are not calibrated failure probabilities. Verify all findings with qualified personnel.</p>
+    <p class="disclaimer">Research notice: AINUS uses experimental algorithms and synthetic industrial data. Personal and learner intelligence endpoints are demo foundations, not validated assessments. No medical, psychological, educational-placement or safety-critical conclusions should be drawn. AINUS does not control machinery; human review is required.</p>
   </main>
   <script src="/static/app.js"></script>
 </body>
