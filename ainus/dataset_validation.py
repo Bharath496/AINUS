@@ -269,7 +269,7 @@ def load_hydraulic_examples(data_dir: str | Path, *, stable_only: bool = True) -
               "accumulator_pressure", "stable_flag")
     with profile_path.open("r", encoding="utf-8-sig", newline="") as stream:
         profiles = []
-        for index, row in enumerate(csv.reader(stream, delimiter="\\t")):
+        for index, row in enumerate(csv.reader(stream, delimiter="\t")):
             if len(row) < 5:
                 raise ValueError(f"profile.txt cycle {index} has fewer than five target fields")
             try:
@@ -285,7 +285,7 @@ def load_hydraulic_examples(data_dir: str | Path, *, stable_only: bool = True) -
             raise FileNotFoundError(path)
         with path.open("r", encoding="utf-8-sig", newline="") as stream:
             count = 0
-            for count, row in enumerate(csv.reader(stream, delimiter="\\t"), start=1):
+            for count, row in enumerate(csv.reader(stream, delimiter="\t"), start=1):
                 if count > len(examples):
                     raise ValueError(f"{channel}.txt contains more cycles than profile.txt")
                 try:
