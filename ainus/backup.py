@@ -7,6 +7,8 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .config import settings
+
 
 def backup_sqlite(source_path: str | Path, output_dir: str | Path, keep: int = 14) -> dict:
     source = Path(source_path)
@@ -62,7 +64,7 @@ def backup_sqlite(source_path: str | Path, output_dir: str | Path, keep: int = 1
 
 def main():
     parser = argparse.ArgumentParser(description="Create a verified local AINUS SQLite backup.")
-    parser.add_argument("--source", default=os.getenv("AINUS_DATABASE_PATH", "data/ainus.sqlite3"))
+    parser.add_argument("--source", default=settings.database_path)
     parser.add_argument("--output-dir", default="backups/local")
     parser.add_argument("--keep", type=int, default=14)
     args = parser.parse_args()
