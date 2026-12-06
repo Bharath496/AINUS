@@ -81,22 +81,32 @@ class EventStore:
                     "INSERT INTO schema_migrations(version, applied_at) VALUES (1, CURRENT_TIMESTAMP)"
                 )
 
-    def insert_event(self, event: CanonicalSensorEvent) -> bool:
+    @staticmethod
+    def _event_row(event: CanonicalSensorEvent):
         payload = event.model_dump(mode="json")
+        return (
+            event.event_id, event.organization_id, event.site_id, event.asset_id,
+            event.observed_at.isoformat(), event.received_at.isoformat(),
+            event.source_id, event.schema_version, event.quality,
+            json.dumps(payload, separators=(",", ":"), sort_keys=True),
+        )
+
+    def insert_events(self, events: list[CanonicalSensorEvent]) -> int:
+        """Insert a batch atomically; return the number of newly stored events."""
+        if not events:
+            return 0
         with self._connection() as connection:
-            cursor = connection.execute(
+            cursor = connection.executemany(
                 """INSERT OR IGNORE INTO sensor_events
                 (event_id, organization_id, site_id, asset_id, observed_at,
                  received_at, source_id, schema_version, quality, event_json)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    event.event_id, event.organization_id, event.site_id, event.asset_id,
-                    event.observed_at.isoformat(), event.received_at.isoformat(),
-                    event.source_id, event.schema_version, event.quality,
-                    json.dumps(payload, separators=(",", ":"), sort_keys=True),
-                ),
+                [self._event_row(event) for event in events],
             )
-            return cursor.rowcount == 1
+            return max(0, cursor.rowcount)
+
+    def insert_event(self, event: CanonicalSensorEvent) -> bool:
+        return self.insert_events([event]) == 1
 
     def record_import_batch(
         self, batch_id: str, organization_id: str, source_name: str,
