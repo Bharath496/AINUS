@@ -26,11 +26,18 @@ def backup_sqlite(source_path: str | Path, output_dir: str | Path, keep: int = 1
         check = target_connection.execute("PRAGMA integrity_check").fetchone()[0]
         if check != "ok":
             raise RuntimeError(f"SQLite backup integrity check failed: {check}")
+    except Exception:
+        destination.unlink(missing_ok=True)
+        raise
     finally:
         target_connection.close()
         source_connection.close()
 
-    digest = hashlib.sha256(destination.read_bytes()).hexdigest()
+    digest_builder = hashlib.sha256()
+    with destination.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest_builder.update(chunk)
+    digest = digest_builder.hexdigest()
     manifest = {
         "created_at": datetime.now(timezone.utc).isoformat(),
         "source": source.name,
