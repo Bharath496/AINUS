@@ -44,8 +44,8 @@ def verify_bearer_token(token: str) -> VerifiedIdentity:
     if not isinstance(organization_id, str) or not organization_id.strip():
         raise ValueError("A verified organization_id or org_id claim is required.")
     roles = claims.get("roles", [])
-    if not isinstance(roles, list) or any(not isinstance(role, str) for role in roles):
-        raise ValueError("OIDC roles claim must be a list of strings.")
+    if not isinstance(roles, list) or not roles or any(not isinstance(role, str) or not role.strip() for role in roles):
+        raise ValueError("OIDC roles claim must be a non-empty list of role strings.")
     return VerifiedIdentity(subject=subject, organization_id=organization_id, roles=tuple(roles))
 
 
