@@ -51,3 +51,15 @@ def test_server_sent_event_has_protocol_terminator():
     frame = encode_sse({"value": 1})
     assert frame.startswith("data: {")
     assert frame.endswith("\n\n")
+
+
+def test_dashboard_serves_role_selector_and_frontend_assets():
+    with TestClient(app) as client:
+        dashboard = client.get("/")
+        script = client.get("/static/app.js")
+        stylesheet = client.get("/static/styles.css")
+        assert dashboard.status_code == 200
+        assert 'id="role-select"' in dashboard.text
+        assert script.status_code == 200
+        assert "user_role" in script.text
+        assert stylesheet.status_code == 200
