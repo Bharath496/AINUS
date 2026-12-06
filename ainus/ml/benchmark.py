@@ -73,7 +73,7 @@ def run_benchmark(
     source = Path(csv_path)
     raw_bytes = source.read_bytes()
     with source.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
+        reader = csv.DictReader(handle, restkey="__extra_fields__")
         headers = reader.fieldnames or []
         if any(not name or not name.strip() for name in headers):
             raise ValueError("Benchmark CSV column names must not be blank")
@@ -91,6 +91,8 @@ def run_benchmark(
     organizations = set()
 
     for row_number, row in enumerate(rows, start=2):
+        if row.get("__extra_fields__"):
+            raise ValueError(f"Benchmark row {row_number} has unheaded extra fields")
         if any(not row.get(name) for name in REQUIRED):
             continue
         try:
