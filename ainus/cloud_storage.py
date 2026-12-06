@@ -4,6 +4,7 @@ The local SQLite store remains the edge-first write path. Cloud writes are
 idempotent so an interrupted sync can safely replay a batch.
 """
 import json
+from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlsplit
 
 from .event_schema import CanonicalSensorEvent
@@ -123,7 +124,7 @@ class PostgresCloudStore:
                         run["organization_id"], run["event_id"], run["asset_id"],
                         run["model_version"],
                         json.dumps(run["prediction"], separators=(",", ":"), sort_keys=True),
-                        run["created_at"],
+                        datetime.fromisoformat(run["created_at"]).replace(tzinfo=timezone.utc),
                     ),
                 )
                 inserted += max(0, cursor.rowcount)
