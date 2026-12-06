@@ -52,6 +52,16 @@ These are candidate validation datasets, not datasets already downloaded or inte
 
 Official source metadata: HARTH is 22 participants with two 50 Hz accelerometers and CC BY 4.0 (https://archive.ics.uci.edu/dataset/779/harth). OULAD contains linked course, learner, assessment and VLE tables, with more than 30,000 learners and CC BY 4.0 (https://archive.ics.uci.edu/dataset/349/open+university+learning+analytics+dataset). The Open University documents the relational table structure (https://doi.org/10.1038/sdata.2017.171). Dataset metadata and licensing do not substitute for checksum-recorded downloads and empirical evaluation.
 
+
+Run the baseline evaluator after downloading the original CSV files from the official dataset pages:
+
+```bash
+python scripts/validate_public_datasets.py --oulad-dir /path/to/oulad
+python scripts/validate_public_datasets.py --harth-dir /path/to/harth --harth-sample-every 100
+```
+
+The CLI emits source-file SHA-256 hashes and a deterministic group-held-out Random Forest report. OULAD features are limited to VLE activity through the configured cutoff day; learner IDs remain disjoint across partitions. HARTH is sampled at a fixed stride and split by subject. These are reproducible baseline experiments, not a multi-seed benchmark, calibration study or external validation. Run multiple seeds and preserve an untouched final holdout before drawing performance conclusions.
+
 ### Validation rules
 - Keep subjects, learners, assets and full operating runs disjoint across train/validation/test where relevant. Avoid random row splits that leak identity or temporal context.
 - Use chronological prediction cutoffs for early-risk tasks and report lead time, calibration, false-alert burden and abstention.
