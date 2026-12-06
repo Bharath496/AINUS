@@ -85,6 +85,30 @@ class EventStore:
                 connection.execute(
                     "INSERT INTO schema_migrations(version, applied_at) VALUES (1, CURRENT_TIMESTAMP)"
                 )
+            if 2 not in applied:
+                columns = {
+                    row["name"]
+                    for row in connection.execute("PRAGMA table_info(sensor_events)")
+                }
+                if "cloud_synced_at" not in columns:
+                    connection.execute(
+                        "ALTER TABLE sensor_events ADD COLUMN cloud_synced_at TEXT"
+                    )
+                if "cloud_sync_attempts" not in columns:
+                    connection.execute(
+                        "ALTER TABLE sensor_events ADD COLUMN cloud_sync_attempts INTEGER NOT NULL DEFAULT 0"
+                    )
+                if "cloud_sync_error" not in columns:
+                    connection.execute(
+                        "ALTER TABLE sensor_events ADD COLUMN cloud_sync_error TEXT"
+                    )
+                connection.execute(
+                    """CREATE INDEX IF NOT EXISTS idx_events_cloud_pending
+                    ON sensor_events (cloud_synced_at, id)"""
+                )
+                connection.execute(
+                    "INSERT INTO schema_migrations(version, applied_at) VALUES (2, CURRENT_TIMESTAMP)"
+                )
 
     @staticmethod
     def _event_row(event: CanonicalSensorEvent):
@@ -159,3 +183,69 @@ class EventStore:
                 (organization_id, bounded_limit),
             ).fetchall()
         return [json.loads(row["event_json"]) for row in rows]
+
+    def get_event(self, organization_id: str, event_id: str) -> dict | None:
+        with self._connection() as connection:
+            row = connection.execute(
+                """SELECT event_json FROM sensor_events
+                WHERE organization_id = ? AND event_id = ?""",
+                (organization_id, event_id),
+            ).fetchone()
+        return json.loads(row["event_json"]) if row else None
+
+    def list_pending_cloud_events(self, limit: int = 500) -> list[dict]:
+        bounded_limit = max(1, min(limit, 5000))
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT id, event_json FROM sensor_events
+                WHERE cloud_synced_at IS NULL
+                ORDER BY id LIMIT ?""",
+                (bounded_limit,),
+            ).fetchall()
+        return [
+            {"local_id": int(row["id"]), "event": json.loads(row["event_json"])}
+            for row in rows
+        ]
+
+    def mark_cloud_synced(self, local_ids: list[int]) -> int:
+        if not local_ids:
+            return 0
+        placeholders = ",".join("?" for _ in local_ids)
+        with self._connection() as connection:
+            cursor = connection.execute(
+                f"""UPDATE sensor_events
+                SET cloud_synced_at = CURRENT_TIMESTAMP, cloud_sync_error = NULL
+                WHERE id IN ({placeholders}) AND cloud_synced_at IS NULL""",
+                local_ids,
+            )
+            return max(0, cursor.rowcount)
+
+    def record_cloud_sync_failure(self, local_ids: list[int], error: str) -> None:
+        if not local_ids:
+            return
+        placeholders = ",".join("?" for _ in local_ids)
+        with self._connection() as connection:
+            connection.execute(
+                f"""UPDATE sensor_events
+                SET cloud_sync_attempts = cloud_sync_attempts + 1,
+                    cloud_sync_error = ?
+                WHERE id IN ({placeholders}) AND cloud_synced_at IS NULL""",
+                [error[:1000], *local_ids],
+            )
+
+    def cloud_sync_stats(self) -> dict:
+        with self._connection() as connection:
+            row = connection.execute(
+                """SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN cloud_synced_at IS NOT NULL THEN 1 ELSE 0 END) AS synced,
+                    SUM(CASE WHEN cloud_synced_at IS NULL THEN 1 ELSE 0 END) AS pending,
+                    SUM(CASE WHEN cloud_sync_attempts > 0 AND cloud_synced_at IS NULL
+                        THEN 1 ELSE 0 END) AS failed
+                FROM sensor_events"""
+            ).fetchone()
+        return {
+            "total": int(row["total"] or 0),
+            "synced": int(row["synced"] or 0),
+            "pending": int(row["pending"] or 0),
+            "failed": int(row["failed"] or 0),
+        }
