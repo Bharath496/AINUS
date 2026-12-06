@@ -161,6 +161,27 @@ class EventStore:
                     "INSERT INTO schema_migrations(version, applied_at) VALUES (4, CURRENT_TIMESTAMP)"
                 )
 
+            if 5 not in applied:
+                columns = {
+                    row["name"]
+                    for row in connection.execute("PRAGMA table_info(inference_runs)")
+                }
+                if "cloud_synced_at" not in columns:
+                    connection.execute("ALTER TABLE inference_runs ADD COLUMN cloud_synced_at TEXT")
+                if "cloud_sync_attempts" not in columns:
+                    connection.execute(
+                        "ALTER TABLE inference_runs ADD COLUMN cloud_sync_attempts INTEGER NOT NULL DEFAULT 0"
+                    )
+                if "cloud_sync_error" not in columns:
+                    connection.execute("ALTER TABLE inference_runs ADD COLUMN cloud_sync_error TEXT")
+                connection.execute(
+                    """CREATE INDEX IF NOT EXISTS idx_inference_cloud_pending
+                    ON inference_runs (cloud_synced_at, id)"""
+                )
+                connection.execute(
+                    "INSERT INTO schema_migrations(version, applied_at) VALUES (5, CURRENT_TIMESTAMP)"
+                )
+
     @staticmethod
     def _event_row(event: CanonicalSensorEvent):
         payload = event.model_dump(mode="json")
@@ -351,6 +372,71 @@ class EventStore:
             "run_id": int(row["id"]),
             "created_at": row["created_at"],
             "prediction": json.loads(row["prediction_json"]),
+        }
+
+    def list_pending_cloud_inferences(self, limit: int = 500) -> list[dict]:
+        bounded_limit = max(1, min(limit, 5000))
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT id, organization_id, event_id, asset_id, model_version,
+                    prediction_json, created_at FROM inference_runs
+                WHERE cloud_synced_at IS NULL ORDER BY id LIMIT ?""",
+                (bounded_limit,),
+            ).fetchall()
+        return [
+            {
+                "local_id": int(row["id"]),
+                "organization_id": row["organization_id"],
+                "event_id": row["event_id"],
+                "asset_id": row["asset_id"],
+                "model_version": row["model_version"],
+                "prediction": json.loads(row["prediction_json"]),
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
+
+    def mark_cloud_inferences_synced(self, local_ids: list[int]) -> int:
+        if not local_ids:
+            return 0
+        placeholders = ",".join("?" for _ in local_ids)
+        with self._connection() as connection:
+            cursor = connection.execute(
+                f"""UPDATE inference_runs
+                SET cloud_synced_at = CURRENT_TIMESTAMP, cloud_sync_error = NULL
+                WHERE id IN ({placeholders}) AND cloud_synced_at IS NULL""",
+                local_ids,
+            )
+            return max(0, cursor.rowcount)
+
+    def record_cloud_inference_sync_failure(self, local_ids: list[int], error: str) -> None:
+        if not local_ids:
+            return
+        placeholders = ",".join("?" for _ in local_ids)
+        with self._connection() as connection:
+            connection.execute(
+                f"""UPDATE inference_runs
+                SET cloud_sync_attempts = cloud_sync_attempts + 1,
+                    cloud_sync_error = ?
+                WHERE id IN ({placeholders}) AND cloud_synced_at IS NULL""",
+                [error[:1000], *local_ids],
+            )
+
+    def cloud_inference_sync_stats(self) -> dict:
+        with self._connection() as connection:
+            row = connection.execute(
+                """SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN cloud_synced_at IS NOT NULL THEN 1 ELSE 0 END) AS synced,
+                    SUM(CASE WHEN cloud_synced_at IS NULL THEN 1 ELSE 0 END) AS pending,
+                    SUM(CASE WHEN cloud_sync_attempts > 0 AND cloud_synced_at IS NULL
+                        THEN 1 ELSE 0 END) AS failed
+                FROM inference_runs"""
+            ).fetchone()
+        return {
+            "total": int(row["total"] or 0),
+            "synced": int(row["synced"] or 0),
+            "pending": int(row["pending"] or 0),
+            "failed": int(row["failed"] or 0),
         }
 
     def list_inference_runs(self, organization_id: str, limit: int = 100) -> list[dict]:
