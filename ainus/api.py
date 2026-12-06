@@ -40,7 +40,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="AINUS API",
-    description="Adaptive industrial operational intelligence — decision support only.",
+    description="Unified personalized, risk, adaptive-learning and anomaly intelligence — human-reviewed decision support.",
     version="0.1.0",
     lifespan=lifespan,
 )
