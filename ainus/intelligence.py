@@ -263,6 +263,14 @@ class IntelligenceStore:
             "note": "Heuristic mastery estimate; not a validated assessment of ability.",
         }
 
+
+    def learner_mastery(self, organization_id: str, learner_id: str) -> dict[str, float]:
+        with self._connection() as db:
+            rows = db.execute("""SELECT skill_id, mastery FROM learner_mastery
+                WHERE organization_id=? AND learner_id=?""",
+                (organization_id, learner_id)).fetchall()
+        return {row["skill_id"]: float(row["mastery"]) for row in rows}
+
     def summary(self) -> dict:
         with self._connection() as db:
             profiles = db.execute("SELECT COUNT(*) AS n FROM intelligence_profiles").fetchone()["n"]
