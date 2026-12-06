@@ -57,7 +57,7 @@ curl --data-binary @examples/canonical_sensor_events.csv \
   "http://127.0.0.1:8000/api/ingest/csv?filename=canonical_sensor_events.csv"
 ```
 
-The upload is limited by `AINUS_MAX_CSV_BYTES` (default 10 MiB). The current endpoint is intentionally enabled only in demo mode because authentication and tenant authorization are not yet implemented. Do not expose it to the public internet or upload confidential plant data.
+The upload is limited by `AINUS_MAX_CSV_BYTES` (default 10 MiB). The current endpoint is intentionally enabled only when `AINUS_ENV=demo`; the application defaults to `AINUS_ENV=production` and fails closed because authentication and tenant authorization are not yet implemented. Do not expose it to the public internet or upload confidential plant data.
 
 ## 3. Durable storage
 
