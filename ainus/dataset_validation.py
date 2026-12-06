@@ -299,7 +299,7 @@ def load_hydraulic_examples(data_dir: str | Path, *, stable_only: bool = True) -
 
     selected = []
     for item in examples:
-        if stable_only and int(item["targets"]["stable_flag"]) != 1:
+        if stable_only and int(item["targets"]["stable_flag"]) != 0:
             continue
         item["label"] = int(item["targets"]["valve_condition"])
         selected.append(item)
