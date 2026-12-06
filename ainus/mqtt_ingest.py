@@ -11,6 +11,7 @@ from .storage import EventStore
 
 LOGGER = logging.getLogger("ainus.mqtt")
 TOPIC_FILTER = "ainus/v1/organizations/+/sites/+/assets/+/events"
+MAX_PAYLOAD_BYTES = int(os.getenv("AINUS_MQTT_MAX_PAYLOAD_BYTES", "1048576"))
 
 
 def parse_event_topic(topic: str) -> tuple[str, str, str]:
@@ -28,6 +29,8 @@ def parse_event_topic(topic: str) -> tuple[str, str, str]:
 
 
 def persist_mqtt_message(topic: str, payload: bytes, store: EventStore) -> dict:
+    if len(payload) > MAX_PAYLOAD_BYTES:
+        raise ValueError("MQTT payload exceeds configured maximum size")
     organization_id, site_id, asset_id = parse_event_topic(topic)
     try:
         event = CanonicalSensorEvent.model_validate_json(payload)
@@ -92,8 +95,18 @@ def run_subscriber(
                 result["event_id"],
                 result["duplicate"],
             )
-        except Exception:
-            LOGGER.exception("MQTT event rejected or not persisted; message left unacknowledged")
+        except Exception as error:
+            try:
+                store.record_mqtt_rejection(message.topic, message.payload, str(error))
+                client.ack(message.mid, message.qos)
+                LOGGER.warning(
+                    "MQTT message rejected and recorded in local dead-letter audit"
+                )
+            except Exception:
+                LOGGER.exception(
+                    "MQTT message could not be persisted or dead-lettered; left unacknowledged"
+                )
+
 
     client.on_connect = on_connect
     client.on_message = on_message
