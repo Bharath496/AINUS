@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import settings
 from .event_schema import CanonicalSensorEvent
+from .event_inference import event_to_observation
 from .ingestion import import_csv_text
 from .schemas import FeedbackRecord, SensorObservation
 from .storage import EventStore
@@ -59,6 +60,8 @@ def health():
         "safety": "human_review_required",
         "stored_sensor_events": event_store.count_events(),
         "ingestion_enabled": settings.environment == "demo",
+        "cloud_storage_configured": bool(settings.cloud_database_url),
+        "cloud_sync": event_store.cloud_sync_stats(),
     }
 
 
@@ -104,8 +107,35 @@ def storage_stats():
     return {
         "backend": "sqlite",
         "sensor_event_count": event_store.count_events(),
-        "note": "Local demo storage; do not expose without authentication and tenant authorization.",
+        "cloud_storage_configured": bool(settings.cloud_database_url),
+        "cloud_sync": event_store.cloud_sync_stats(),
+        "note": "Local SQLite edge store; cloud replication runs separately through the retryable sync command.",
     }
+
+
+@app.post("/api/events/{event_id}/predict")
+def predict_stored_event(
+    event_id: str,
+    organization_id: str,
+    user_role: UserRole = "operator",
+    user_id: str | None = None,
+):
+    if settings.environment != "demo":
+        raise HTTPException(status_code=503, detail="Authenticated event inference is not enabled yet.")
+    payload = event_store.get_event(organization_id, event_id)
+    if payload is None:
+        raise HTTPException(status_code=404, detail="Stored event not found.")
+    event = CanonicalSensorEvent.model_validate(payload)
+    try:
+        observation = event_to_observation(event, user_role=user_role, user_id=user_id)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        "event_id": event.event_id,
+        "observed_at": event.observed_at.isoformat(),
+        "prediction": service.predict(observation),
+    }
+
 
 @app.post("/api/predict")
 def predict(observation: SensorObservation):
