@@ -17,7 +17,7 @@ AINUS is a human-reviewed decision-support platform. It must not connect to PLC/
 9. **Replay and source observability:** bounded replay finds stored events without a result; source freshness summaries are derived from receive timestamps and event quality.
 10. **Decision layer:** transparent risk fusion and role-aware action templates.
 11. **Human feedback:** outcomes are recorded separately and are not automatically treated as training labels.
-12. **Presentation:** FastAPI API and browser dashboard, including local CSV import controls.
+12. **Unified intelligence layer:** organization-scoped entity profiles, behavioural observations, per-entity robust baselines and adaptive learner-mastery estimates.\n13. **Presentation:** FastAPI API and browser dashboard, including local CSV import controls.
 
 ## Data boundaries
 
