@@ -317,6 +317,19 @@ class EventStore:
             "prediction": json.loads(row["prediction_json"]),
         }
 
+    def count_inference_runs(self, organization_id: str | None = None) -> int:
+        with self._connection() as connection:
+            if organization_id:
+                row = connection.execute(
+                    "SELECT COUNT(*) AS count FROM inference_runs WHERE organization_id = ?",
+                    (organization_id,),
+                ).fetchone()
+            else:
+                row = connection.execute(
+                    "SELECT COUNT(*) AS count FROM inference_runs"
+                ).fetchone()
+        return int(row["count"])
+
     def save_inference(
         self, organization_id: str, event_id: str, asset_id: str,
         model_version: str, prediction: dict,
