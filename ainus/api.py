@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import settings
+from .auth import oidc_tenant_middleware, require_api_access
 from .event_schema import CanonicalSensorEvent
 from .event_inference import event_to_observation
 from .ingestion import import_csv_text
@@ -44,6 +45,8 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+app.middleware("http")(oidc_tenant_middleware)
+
 WEB_DIR = Path(__file__).parent / "web"
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 app.include_router(intelligence_router)
@@ -83,8 +86,7 @@ def assets():
 
 @app.post("/api/events/ingest")
 def ingest_event(event: CanonicalSensorEvent):
-    if settings.environment != "demo":
-        raise HTTPException(status_code=503, detail="Authenticated ingestion is not enabled yet.")
+    require_api_access()
     event = event.model_copy(update={"received_at": datetime.now(timezone.utc)})
     inserted = event_store.insert_event(event)
     return {"accepted": inserted, "duplicate": not inserted, "event_id": event.event_id}
@@ -127,8 +129,7 @@ def storage_stats():
 
 @app.get("/api/sources/health")
 def source_health(organization_id: str, stale_after_seconds: int = 300):
-    if settings.environment != "demo":
-        raise HTTPException(status_code=503, detail="Authenticated source monitoring is not enabled yet.")
+    require_api_access()
     return {
         "organization_id": organization_id,
         "stale_after_seconds": max(1, min(stale_after_seconds, 86400)),
@@ -139,8 +140,7 @@ def source_health(organization_id: str, stale_after_seconds: int = 300):
 
 @app.get("/api/inference/history")
 def inference_history(organization_id: str, limit: int = 100):
-    if settings.environment != "demo":
-        raise HTTPException(status_code=503, detail="Authenticated inference history is not enabled yet.")
+    require_api_access()
     bounded_limit = max(1, min(limit, 500))
     runs = event_store.list_inference_runs(organization_id, bounded_limit)
     return {
@@ -156,8 +156,7 @@ def replay_unprocessed_events(
     user_role: UserRole = "operator",
     limit: int = 100,
 ):
-    if settings.environment != "demo":
-        raise HTTPException(status_code=503, detail="Authenticated replay is not enabled yet.")
+    require_api_access()
     bounded_limit = max(1, min(limit, 200))
     pending = event_store.list_unpredicted_events(organization_id, MODEL_VERSION, bounded_limit)
     completed = []
@@ -193,8 +192,7 @@ def predict_stored_event(
     user_role: UserRole = "operator",
     user_id: str | None = None,
 ):
-    if settings.environment != "demo":
-        raise HTTPException(status_code=503, detail="Authenticated event inference is not enabled yet.")
+    require_api_access()
     payload = event_store.get_event(organization_id, event_id)
     if payload is None:
         raise HTTPException(status_code=404, detail="Stored event not found.")
@@ -253,8 +251,7 @@ def predict(observation: SensorObservation):
 
 @app.post("/api/feedback")
 def feedback(record: FeedbackRecord):
-    if settings.environment != "demo":
-        raise HTTPException(status_code=503, detail="Authenticated feedback is not enabled yet.")
+    require_api_access()
     item = record.model_dump()
     item["stored_as_training_label"] = False
     saved = event_store.save_feedback(item)
@@ -295,8 +292,7 @@ async def events(user_role: UserRole = "operator"):
 
 @app.get("/api/feedback/summary")
 def feedback_summary(organization_id: str | None = None, limit: int = 20):
-    if settings.environment != "demo":
-        raise HTTPException(status_code=503, detail="Authenticated feedback history is not enabled yet.")
+    require_api_access()
     records = event_store.list_feedback(organization_id, limit)
     return {
         "total": event_store.count_feedback(organization_id),
