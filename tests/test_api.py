@@ -60,6 +60,8 @@ def test_dashboard_serves_role_selector_and_frontend_assets():
         stylesheet = client.get("/static/styles.css")
         assert dashboard.status_code == 200
         assert 'id="role-select"' in dashboard.text
+        assert 'id="csv-file"' in dashboard.text
+        assert 'id="csv-import"' in dashboard.text
         assert script.status_code == 200
         assert "user_role" in script.text
         assert stylesheet.status_code == 200
