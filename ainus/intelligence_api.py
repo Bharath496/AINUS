@@ -72,14 +72,16 @@ def _require_demo() -> None:
 
 
 @router.get("/summary")
-def intelligence_summary():
+def intelligence_summary(organization_id: str | None = None):
+    identity = require_api_access()
+    scoped_org = identity.organization_id if identity else organization_id
     return {
-        **store.summary(),
+        **store.summary(scoped_org),
         "domains": ["personalized_intelligence", "early_risk_detection",
                     "adaptive_learning", "personalized_anomaly_detection"],
         "entity_types": ["individual", "learner", "asset", "organization"],
         "mode": "experimental_demo",
-        "relationship_edges": graph_store.count_edges(),
+        "relationship_edges": graph_store.count_edges(scoped_org),
     }
 
 
