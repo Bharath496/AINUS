@@ -134,14 +134,17 @@ def get_profile(entity_type: str, entity_id: str, organization_id: str):
 
 @router.post("/observations")
 def record_observation(item: BehaviourObservation):
-    _require_demo("org_admin", "platform_admin", "operator", "technician", "educator")
+    require_api_access(("org_admin", "platform_admin", "operator", "technician", "educator", "learner_self", "individual_self"))
+    _require_entity(item.organization_id, item.entity_type, item.entity_id,
+                    "operator", "technician", "educator")
     _require_personal_data_consent(item)
     return store.observe(item)
 
 
 @router.post("/learning/attempts")
 def record_learning_attempt(item: LearningAttempt):
-    _require_demo("org_admin", "platform_admin", "educator")
+    require_api_access(("org_admin", "platform_admin", "educator", "learner_self"))
+    _require_entity(item.organization_id, "learner", item.learner_id, "educator")
     _require_learning_consent(item)
     result = store.record_learning_attempt(item)
     _record_domain_audit("LEARNING_ATTEMPT", item.organization_id,
@@ -201,7 +204,7 @@ class LearningPathRequest(BaseModel):
 
 @router.post("/learning/path")
 def adaptive_learning_path(item: LearningPathRequest):
-    _require_demo("org_admin", "platform_admin", "educator")
+    require_api_access(("org_admin", "platform_admin", "educator", "learner_self", "guardian"))
     _require_learning_consent(
         LearningAttempt(organization_id=item.organization_id, learner_id=item.learner_id,
                        skill_id="path-access", correct=False)
